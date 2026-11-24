@@ -296,10 +296,38 @@ function baueHintergrund() {
     F(0, 44, W, 10, "#6b4226"); F(0, 44, W, 1, "#8a5a34"); F(0, 45, W, .5, "#4a2c17");   // Holz-Lamperie
     for (let x = 0; x < W; x += 12) { F(x, 45.5, .5, 8.5, "#4a2c17"); F(x + .5, 45.5, .5, 8.5, "#7d4e2c"); F(x + 3, 47, 6, 5, "#5e3a20"); F(x + 3, 47, 6, .5, "#7d4e2c"); }
     F(0, 54, W, 3, "#3a2210"); F(0, 54, W, .5, "#5c3a1e");
-    F(0, 57, W, H - 57, "#cdb88e");                                                        // Fliesen
-    for (let y = 57; y < H; y += 10) for (let x = (((y - 57) / 10) % 2) * 10; x < W; x += 20) { F(x, y, 10, 10, "#8f5b3a"); F(x, y, 10, .5, "#a56d48"); }
-    for (let y = 57; y < H; y += 10) F(0, y, W, .5, "rgba(0,0,0,.12)");
-    for (let i = 0; i < 50; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 58)), .5, .5, "rgba(0,0,0,.15)");
+    // ramponierter Kneipenboden: alte dunkle Dielen, abgetreten, Bierflecken, Brandlöcher, Kratzer
+    const TOENE = ["#4a2f1c", "#553621", "#5e3b23", "#4f3220", "#583822", "#46301e"];
+    for (let y = 57; y < H; y += 5) {
+      let x = -Math.floor(r() * 40);
+      while (x < W) {
+        const len = 28 + Math.floor(r() * 46), ton = TOENE[Math.floor(r() * TOENE.length)];
+        F(x, y, len, 5, ton); F(x, y, len, .5, "rgba(255,220,170,.07)"); F(x, y + 4.5, len, .5, "rgba(0,0,0,.35)");
+        for (let k = 0; k < 3; k++) F(x + Math.floor(r() * len), y + 1 + Math.floor(r() * 6) / 2, 4 + Math.floor(r() * 9), .5, "rgba(0,0,0,.18)");   // Maserung
+        F(x + len - .5, y, .5, 5, "#24160c");                                                                    // Fuge
+        P(x + 1.5, y + 2, "#2a1a10"); P(x + len - 2, y + 2, "#2a1a10");                                          // Nägel
+        if (r() < .08) { F(x + 6, y + 1, len - 12, 3, "#3b2516"); F(x + 6, y + 1, len - 12, .5, "rgba(0,0,0,.4)"); } // eingesunkenes Brett
+        if (r() < .06) { const cx = x + len * r(); for (let k = 0; k < 6; k++) F(cx + k * 1.5, y + 2 + (k % 2) * .5, 1.5, .5, "#1d1209"); } // Riss
+        x += len;
+      }
+    }
+    // abgetretene Laufwege (heller) entlang der Gänge und des Flurs
+    for (const g of GAENGE) for (let k = -4; k <= 4; k++) F(0, g + k, FLUR_X + 4, 1, `rgba(210,170,120,${(.09 - Math.abs(k) * .018).toFixed(3)})`);
+    for (let k = -5; k <= 5; k++) F(FLUR_X + k, 57, 1, H - 57, `rgba(210,170,120,${(.1 - Math.abs(k) * .016).toFixed(3)})`);
+    F(4, 57, 22, 14, "rgba(210,170,120,.12)");                                                                     // vor der Tür
+    // Bierflecken, Ringe von Krügerln, Brandlöcher, Kratzer
+    for (let i = 0; i < 16; i++) {
+      const fx = Math.floor(r() * W), fy = 60 + Math.floor(r() * (H - 64)), gr = 3 + Math.floor(r() * 6);
+      for (let k = 0; k < gr; k++) F(fx + Math.floor(r() * gr) - gr / 2, fy + Math.floor(r() * gr / 2), 2 + Math.floor(r() * 3), 1, "rgba(25,12,4,.28)");
+    }
+    for (let i = 0; i < 10; i++) {
+      const fx = Math.floor(r() * W), fy = 62 + Math.floor(r() * (H - 66));
+      F(fx, fy, 3, .5, "rgba(180,140,60,.35)"); F(fx, fy + 2.5, 3, .5, "rgba(180,140,60,.35)"); F(fx - .5, fy + .5, .5, 2, "rgba(180,140,60,.35)"); F(fx + 3, fy + .5, .5, 2, "rgba(180,140,60,.35)");
+    }
+    for (let i = 0; i < 18; i++) { const fx = Math.floor(r() * W * 2) / 2, fy = 58 + Math.floor(r() * (H - 60) * 2) / 2; F(fx, fy, .5, .5, "#120a05"); F(fx + .5, fy, .5, .5, "rgba(60,30,10,.6)"); }
+    for (let i = 0; i < 26; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 60)), 3 + Math.floor(r() * 8), .5, "rgba(255,225,180,.12)");
+    // Fußleiste unter der Lamperie, abgestoßen
+    F(0, 57, W, 1, "#2a1a0f"); for (let i = 0; i < 12; i++) F(Math.floor(r() * W), 57, 2 + Math.floor(r() * 4), .5, "#6b4a30");
   } else {
     F(0, 0, W, 56, "#1c1630");
     for (let x = 0; x < W; x += 32) F(x, 0, 1, 56, "#241d3c");
