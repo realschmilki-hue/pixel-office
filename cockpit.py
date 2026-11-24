@@ -576,6 +576,7 @@ def buero_daten(frisch: bool = False) -> dict:
         projekte.append({
             "name": p, "status": st, "notiz": k.get("notiz", ""), "zustand": zustand,
             "figur": {"name": k.get("member") or k.get("mitarbeiter") or "", "art": (k.get("species") or k.get("art") or "").lower()},
+            "tisch": k.get("desk") or k.get("tisch") or "",
             "aufgaben": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() == p.lower()],
             "jobs": [{"name": j["name"], "status": j["status"], "info": j["info"], "naechst": j["naechst"]} for j in jp],
             "regel": [regel(a) for a in aufgaben if "tage" in a and a["projekt"].lower() == p.lower()],
@@ -1046,6 +1047,14 @@ class Anfrage(BaseHTTPRequestHandler):
             if daten.get("antwort") == "kurz":
                 return self._antwort(200, "ok")
             return self._antwort(303, "", ziel="/uebersicht")
+        if self.path == "/umbenennen" and daten.get("projekt"):
+            sauber = lambda s: re.sub(r"[\r\n=\[\]]+", " ", s or "").strip()[:30]  # noqa: E731
+            p = daten["projekt"]
+            if p not in lies_konten([]):
+                return self._antwort(404, "unknown project")
+            setze_konto(p, "Member", sauber(daten.get("member", "")))
+            setze_konto(p, "Desk", sauber(daten.get("desk", "")))
+            return self._antwort(200, "ok")
         if self.path == "/claude-start" and daten.get("todo"):
             nr = starte_claude(daten.get("projekt", ""), daten["todo"], daten.get("antwort", ""))
             return self._antwort(200, nr)

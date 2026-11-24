@@ -1095,7 +1095,7 @@ function zeichneTisch(t, m) {
   if (t.katze) katze.zeichne();
   // Namensschild
   if (m) { // Namensschild mit Projektname
-    const projekt = m === clawdi ? S.canvas.plate_claude : m.daten.rolle === "design" ? S.canvas.plate_design : m.daten.rolle === "hr" ? S.canvas.plate_hr : m.daten.name, nw = txtW(m.L.name), pw = txtW(projekt, .5), bw = Math.min(t.w + 6, Math.max(nw, pw) + 4);
+    const projekt = m === clawdi ? S.canvas.plate_claude : m.daten.rolle === "design" ? S.canvas.plate_design : m.daten.rolle === "hr" ? S.canvas.plate_hr : (m.daten.tisch || m.daten.name), nw = txtW(m.L.name), pw = txtW(projekt, .5), bw = Math.min(t.w + 6, Math.max(nw, pw) + 4);
     const bx = t.cx - bw / 2, schrift = stil === "neon" ? "#5ef1ff" : DUNKEL;
     R(bx, t.y + 4, bw, 10, ST.schild); U(bx, t.y + 4, bw, 10, "rgba(0,0,0,.35)"); R(bx, t.y + 4, bw, .5, "rgba(255,255,255,.4)");
     txt(m.L.name, t.cx - nw / 2, t.y + 5, schrift);
@@ -1442,8 +1442,9 @@ async function ladeDaten(frisch = false, knopf = false) {
   const neu = [];
   projekte.forEach((p, i) => {
     let m = alle.find(m => m.daten.name === p.name);
-    const L = BELEGSCHAFT[p.name.toLowerCase()] || erfinde(p.name, p.figur);
-    if (!m) { m = new Mitarbeiter(p, L, tische[i]); } else m.daten = p;
+    const fest = BELEGSCHAFT[p.name.toLowerCase()];
+    const L = fest ? (p.figur && p.figur.name ? { ...fest, name: p.figur.name } : fest) : erfinde(p.name, p.figur);
+    if (!m) { m = new Mitarbeiter(p, L, tische[i]); } else { m.daten = p; if (m.L.name !== L.name) m.L = L; }
     m.tisch = tische[i]; neu.push(m);
   });
   const cd = { name: "Claude", zustand: "laeuft", status: "", aufgaben: d.allgemein, jobs: [], claude: true };
@@ -1562,6 +1563,10 @@ function zeigePanel(m) {
     <input type="text" name="link" placeholder="${esc(S.panel.link_ph)}" style="flex:0 1 140px;min-width:110px">
     <button class="px">${S.panel.add}</button></form>`;
   if (d.notiz) html += `<h3>${S.panel.note}</h3><p class="leer">${esc(d.notiz)}</p>`;
+  if (!d.rolle && m !== clawdi) html += `<h3>${S.panel.rename}</h3>
+    <form id="umbenennen" class="nachricht"><span class="leer" style="align-self:center">${esc(S.panel.rename_member)}:</span><input type="text" name="member" value="${esc(L.name)}" maxlength="30" style="flex:0 1 120px;min-width:90px">
+    <span class="leer" style="align-self:center">${esc(S.panel.rename_desk)}:</span><input type="text" name="desk" value="${esc(d.tisch || d.name)}" maxlength="30" style="flex:0 1 150px;min-width:110px">
+    <button type="button" class="px" id="zufallName" title="${esc(S.panel.hr_dice)}">🎲</button><button class="px">${S.panel.save}</button></form>`;
   if (d.rolle === "design") html += `<h3>${esc(tf(S.panel.design_new, { name: L.name }))}</h3>
     <form id="nachricht" class="nachricht"><select name="art">${S.panel.design_kinds.map(o => `<option>${esc(o)}</option>`).join("")}</select>
     <input type="text" name="text" placeholder="${esc(S.panel.design_ph)}" required>
@@ -1608,6 +1613,21 @@ function zeigePanel(m) {
     const r = await fetch("/sitzung-oeffnen", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "lauf=" + encodeURIComponent(b.dataset.sitzung) }).catch(() => null);
     if (!r || !r.ok) alert(S.msg.open_failed);
   });
+  // Mitarbeiter und Tischschild umbenennen (steht danach in konten.txt)
+  const ub = box.querySelector("#umbenennen");
+  if (ub) {
+    box.querySelector("#zufallName").onclick = () => { ub.member.value = zufallsName(ARTGRUPPEN.animal.includes(L.art) ? "animal" : L.art === "mensch" ? "human" : "other"); };
+    ub.onsubmit = async ev => {
+      ev.preventDefault();
+      const member = ub.member.value.trim(), desk = ub.desk.value.trim();
+      const r = await fetch("/umbenennen", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ projekt: d.name, member: member === (BELEGSCHAFT[d.name.toLowerCase()] || {}).name ? "" : member, desk: desk === d.name ? "" : desk }).toString() }).catch(() => null);
+      if (!r || !r.ok) { alert(S.msg.save_failed); return; }
+      ton(TON_MUENZE); await ladeDaten();
+      const neu = alle.find(x => x.daten.name === d.name);
+      if (neu) { neu.sag(tf(S.say.renamed, { name: neu.L.name.toUpperCase() }), 2.5); zeigePanel(neu); }
+    };
+  }
   // Automatisieren lassen: wird ein Claude-ToDo
   box.querySelectorAll("button[data-auto]").forEach(b => b.onclick = () => anClaude(m, tf(b.dataset.sicher ? S.panel.prefix_automate : S.panel.prefix_auto_q, { text: b.dataset.auto })));
   // regelmäßige Aufgabe entfernen

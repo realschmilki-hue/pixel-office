@@ -17,6 +17,7 @@ Made for people who run several side projects (newsletters, social media pages, 
 - **Four office styles:** space station (UFOs, aliens at the window, zero-g alarms), loft (hot-air balloons, pigeons, blackouts), neon (flying cars, blimps, disco) and a Viennese *Beisl* pub (tram, horse carriage, a regular who has been sitting there since 1974).
 - **Reply to Claude to-dos** right in the office. With [Claude Code](https://claude.com/claude-code) installed (the `claude` command), a reply starts Claude right away in the project's folder (`Folder = ...` in `konten.txt`). If the task clearly belongs to an existing, idle session, it is added there instead. Clawdi shows the progress and the result, and "Open session" opens it in a window. You can also copy a to-do to paste it into a session yourself.
 - **Everything is clickable:** the coffee machine sends someone for coffee, the TV switches channels, the window summons a visitor, the door brings the boss or the pizza, the printer prints (or jams), and each style has its own secret switch (zero-g, blackout, disco, a round on the house).
+- **Rename** any team member and their desk sign right in their panel (saved as `Member` and `Desk` in `konten.txt`).
 - A **RESTART** button restarts the program, for example after Pixel Pia changed the office.
 - **Office life:** coffee breaks, chats, a gaming corner, boss visits, printer jams, pizza, Friday cake, a cat and a dog, and holidays.
 - Optional **Windows notifications** and a daily **phone message** through [ntfy](https://ntfy.sh).

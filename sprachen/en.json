@@ -484,7 +484,8 @@
       "WORKING ON IT",
       "ALMOST THERE...",
       "BEEP BOOP, BUSY"
-    ]
+    ],
+    "renamed": "CALL ME {name}!"
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -643,7 +644,11 @@
     "new_session": "New session",
     "open_session": "OPEN SESSION",
     "reply_starts": "Your reply starts Claude right away. If the task fits an existing session, it is added there.",
-    "runs_none": "No runs yet. Reply to a Claude todo to start one."
+    "runs_none": "No runs yet. Reply to a Claude todo to start one.",
+    "rename": "Rename",
+    "rename_member": "Name",
+    "rename_desk": "Desk sign",
+    "save": "SAVE"
   },
   "server": {
     "title": "Pixel Office: overview",
