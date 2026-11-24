@@ -477,6 +477,27 @@ def sync_minipc() -> bool:
         return False
 
 
+def hole_vom_minipc() -> bool:
+    """Holt Ergebnisse von Mini-PC-Jobs ab: jede Zeile "fetch_<name> = <Ordner dort> > <Ordner hier>"
+    in [minipc] kopiert den Inhalt des Ordners dort in den Ordner hier (überschreibt gleichnamige Dateien)."""
+    if not MINIPC_AN or not MINIPC:
+        return True
+    alles_ok = True
+    for k, v in EIN.items():
+        if not k.startswith("minipc_fetch_") or ">" not in v:
+            continue
+        dort, hier = (t.strip() for t in v.split(">", 1))
+        Path(hier).mkdir(parents=True, exist_ok=True)
+        try:
+            r = subprocess.run(["scp", "-q", "-r", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+                                f"{MINIPC}:{dort.rstrip('/')}/*", hier],
+                               capture_output=True, timeout=120, creationflags=OHNE_FENSTER)
+            alles_ok = alles_ok and r.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            alles_ok = False
+    return alles_ok
+
+
 def sync_im_hintergrund() -> None:
     threading.Thread(target=sync_minipc, daemon=True).start()
 
@@ -1167,6 +1188,7 @@ def main() -> int:
     elif modus == "text":
         text_ausgeben()
     elif modus == "stuendlich":
+        hole_vom_minipc()
         schreibe_desktop()
         sync_minipc()
     else:
