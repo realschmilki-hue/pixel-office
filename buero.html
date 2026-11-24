@@ -47,6 +47,9 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #panel .zu{float:right}
 #panel .leer{color:#777}
 #panel .lks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#panel .auto{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;color:#1864ab;font-size:8px}
+#panel .auto.vielleicht{color:#7c6f5b}
+#panel .wann{color:#7c6f5b;font-size:8px;margin-right:4px}
 #panel .lk{font:inherit;font-size:8px;background:#fff;color:var(--tinte);border:2px solid var(--rand);padding:4px 6px;
   text-decoration:none;cursor:pointer;box-shadow:2px 2px 0 #000}
 #panel .lk:hover{background:#fff3bf}
@@ -200,10 +203,18 @@ const NIKOLAUS = { name: S.people.nicholas, art: "mensch", haut: "#f1c7a0", haar
 
 const NAMEN = S.people.names;
 const FARBEN = ["#e03131","#f08c00","#2f9e44","#1971c2","#9c36b5","#0ca678","#e64980","#fab005","#495057"];
-function erfinde(projekt) {
+const ARTGRUPPEN = { human: ["mensch"], other: ["alien", "roboter"], animal: ["katze", "hund", "frosch", "pinguin", "baer"] };
+ARTGRUPPEN.mensch = ARTGRUPPEN.human; ARTGRUPPEN.anderes = ARTGRUPPEN.other; ARTGRUPPEN.tier = ARTGRUPPEN.animal;
+function zufallsName(gruppe) {   // für den Würfel im HR-Formular
+  const arten = ARTGRUPPEN[gruppe] || ARTGRUPPEN.human, liste = arten.flatMap(a => NAMEN[a] || []);
+  return pick(liste.length ? liste : NAMEN.mensch);
+}
+function erfinde(projekt, wunsch = {}) {
   const r = zufall(hash(projekt)), w = a => a[Math.floor(r() * a.length)];
-  const art = w(["mensch","mensch","alien","katze","hund","frosch","pinguin","baer"]);
-  return { name: w(NAMEN[art]), art, haut: art === "alien" ? w(["#7fd36b","#74c0fc","#b197fc"]) : art === "frosch" ? "#5bbf4a" : w(["#f1c7a0","#e0ac69","#c68b5e","#8d5524"]),
+  const k = (wunsch && wunsch.art) || "";
+  const art = ARTNAME[k] && ARTGRUPPEN.animal.concat(["mensch", "alien", "roboter"]).includes(k) ? k
+    : ARTGRUPPEN[k] ? w(ARTGRUPPEN[k]) : w(["mensch","mensch","alien","katze","hund","frosch","pinguin","baer"]);
+  return { name: (wunsch && wunsch.name) || w(NAMEN[art] || NAMEN.mensch), art, haut: art === "roboter" ? w(["#adb5bd", "#ced4da", "#a5d8ff"]) : art === "alien" ? w(["#7fd36b","#74c0fc","#b197fc"]) : art === "frosch" ? "#5bbf4a" : w(["#f1c7a0","#e0ac69","#c68b5e","#8d5524"]),
     fell: w(["#b07a45","#6c757d","#e8a25c","#3d2a1a","#f1f3f5"]), ohr: "#4a3220", haar: w(["#2b1d14","#e8c07d","#a0522d","#1b1a22","#d8d8d8"]),
     frisur: w(["kurz","lang","dutt","glatze","kappe"]), kappe: w(FARBEN), shirt: w(FARBEN), hose: w(["#343a40","#1f3b5c","#495057","#5c3d2e"]),
     gb: `${1 + Math.floor(r() * 28)}.${1 + Math.floor(r() * 12)}` };
@@ -680,7 +691,14 @@ class Mitarbeiter extends Figur {
     const o = freierOrt(ORTE.wasser, this); if (o) return this.aktiv("drink", o, rnd(3, 6), S.say.water_break);
     this.naechstePause = T + 20;
   }
+  kuendigen(dann) {   // packt seine Kiste und geht zur Tür
+    gibFrei(this); this.verlasseChat(); this.gekuendigt = true; this.tun = { art: "hin" };
+    this.sag(pick(S.say.fired_bye), 3);
+    if (personal && personal !== this) setTimeout(() => personal.sag(tf(S.say.fired_hr, { name: this.L.name.toUpperCase() }), 3), 700);
+    setTimeout(() => { tuerOffenBis = T + 6; this.geheZu(ORTE.tuer, () => { this.fort = true; tuerOffenBis = T + 1.5; dann && dann(); }, 24); }, 1500);
+  }
   update(dt) {
+    if (this.gekuendigt) { this.laufe(dt); return; }
     if (this.laufe(dt)) return;
     const tun = this.tun;
     // Aufgaben haben Vorrang: aufstehen und winken
@@ -742,8 +760,10 @@ class Mitarbeiter extends Figur {
   }
   hutJetzt() { return this.geburtstag ? "party" : festHut(); }
   zeichne() {
+    if (this.fort) return;
     const p = this.pose();
     figur(this.L, this.x, this.y, { pose: p, zurueck: p === "play", phase: this.phase, hut: this.hutJetzt() });
+    if (this.gekuendigt) { R(this.x - 5, this.y - 12, 10, 6, "#c0823a"); R(this.x - 5, this.y - 12, 10, 1, "#d9a066"); R(this.x - 3, this.y - 14, 2, 2, "#40c057"); R(this.x + 1, this.y - 14, 3, 2, "#f8f9fa"); }
     if (this.zettel) { R(this.x + 4, this.y - 12, 4, 5, "#fff"); R(this.x + 4.5, this.y - 11, 3, .5, "#868e96"); R(this.x + 4.5, this.y - 10, 3, .5, "#868e96"); U(this.x + 4, this.y - 12, 4, 5); }
     if (this.tun?.art === "winken") { // Schild mit !
       const b = Math.round(Math.sin(T * 6)), sx = this.x - 5, sy = this.y - 36 + b;
@@ -1328,7 +1348,7 @@ async function ladeDaten(frisch = false, knopf = false) {
   const neu = [];
   projekte.forEach((p, i) => {
     let m = alle.find(m => m.daten.name === p.name);
-    const L = BELEGSCHAFT[p.name.toLowerCase()] || erfinde(p.name);
+    const L = BELEGSCHAFT[p.name.toLowerCase()] || erfinde(p.name, p.figur);
     if (!m) { m = new Mitarbeiter(p, L, tische[i]); } else m.daten = p;
     m.tisch = tische[i]; neu.push(m);
   });
@@ -1387,6 +1407,17 @@ function zeigeBanner() {
   const b = document.getElementById("banner"); b.textContent = t.join("  ·  "); b.style.display = t.length ? "block" : "none";
 }
 let offenesPanel = null;
+// "auto: ..." hat Claude bestätigt, "vielleicht" schätzt das Programm aus dem Text
+function autoHinweis(a) {
+  if (a.auto !== null && a.auto !== undefined)
+    return `<span class="auto">🤖 ${esc(S.panel.auto_yes)}${a.auto ? ": " + esc(a.auto) : ""} <button class="lk" data-auto="${esc(a.text)}" data-sicher="1">${S.panel.automate}</button></span>`;
+  if (a.vielleicht)
+    return `<span class="auto vielleicht">🤖 ${esc(S.panel.auto_maybe)} <button class="lk" data-auto="${esc(a.text)}">${S.panel.ask_claude}</button></span>`;
+  return "";
+}
+const WANN_DE = { "täglich": "daily", "taeglich": "daily", "werktags": "weekdays", montag: "monday", dienstag: "tuesday", mittwoch: "wednesday",
+  donnerstag: "thursday", freitag: "friday", samstag: "saturday", sonntag: "sunday" };
+function wannText(w) { return String(w).split(",").map(t => { t = t.trim().toLowerCase(); t = WANN_DE[t] || t; return S.panel.when[t] || t; }).join(", "); }
 function zeigePanel(m) {
   offenesPanel = m;
   const d = m.daten, L = m.L;
@@ -1396,6 +1427,7 @@ function zeigePanel(m) {
   const liste = (arr, leer) => arr.length ? "<ul>" + arr.map(a => `<li><input type="checkbox" data-k="${esc(a.key)}" ${a.fertig ? "checked" : ""}>
     <span><span class="${a.fertig ? "fertig" : ""}">${m === clawdi && a.projekt ? "<b>" + esc(a.projekt) + ":</b> " : ""}${esc(a.text)}${a.spaet ? ' <span class="spaet">' + S.panel.overdue + '</span>' : ""}</span>
     ${a.links && a.links.length ? `<span class="lks">${knoepfe(a)}</span>` : ""}
+    ${a.fertig ? "" : autoHinweis(a)}
     ${a.frage && !a.fertig ? `<form class="antwort" data-k="${esc(a.key)}" data-frage="${esc(a.text)}"><input type="text" placeholder="${esc(S.panel.answer_ph)}" required><button class="px">${S.panel.answer}</button></form>` : ""}
     </span></li>`).join("") + "</ul>" : `<p class="leer">${leer}</p>`;
   let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
@@ -1404,12 +1436,26 @@ function zeigePanel(m) {
   if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none)) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
   else if (d.rolle === "hr") {
     html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none)) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
-    html += `<h3>${S.panel.hr_team}</h3><ul>` + alle.map(x => `<li><span>${esc(x.L.name)} <span class="leer">(${esc(ARTNAME[x.L.art] || "")}) · ${esc(x === clawdi ? S.panel.claude_todos : x.daten.name)} · ${S.panel.birthday} ${gbText(x.L)}</span></span></li>`).join("") + "</ul>";
+    const fest = x => x === clawdi || x === designer || x === personal;
+    html += `<h3>${S.panel.hr_team}</h3><ul>` + alle.filter(x => !x.gekuendigt).map(x => `<li><span style="flex:1">${esc(x.L.name)} <span class="leer">(${esc(ARTNAME[x.L.art] || "")}) · ${esc(x === clawdi ? S.panel.claude_todos : x.daten.name)} · ${S.panel.birthday} ${gbText(x.L)}</span></span>${fest(x) ? "" : `<button class="lk" data-feuern="${esc(x.daten.name)}">${S.panel.fire}</button>`}</li>`).join("") + "</ul>";
+    const alt = (aktuelleDaten && aktuelleDaten.archiv) || [];
+    html += `<h3>${S.panel.former}</h3>` + (alt.length ? "<ul>" + alt.map(a => `<li><span style="flex:1">${esc(a.name)}</span><button class="lk" data-zurueck="${esc(a.name)}">${S.panel.rehire}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(S.panel.former_none)}</p>`);
   }
   else html += `<h3>${S.panel.for_you}</h3>` + liste(d.aufgaben || [], esc(tf(S.panel.nothing, { name: L.name })));
   if (m === clawdi && aktuelleDaten) html += `<h3>${S.panel.for_claude}</h3>` + liste(aktuelleDaten.claude, esc(S.panel.claude_none)) +
     (aktuelleDaten.claude.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.claude_hint)}</p>` : "");
   if ((d.jobs || []).length) html += `<h3>${S.panel.runs}</h3><ul>` + d.jobs.map(j => `<li><span class="punkt" style="background:${{ gruen: "#2f9e44", rot: "#e03131", gelb: "#fab005", grau: "#adb5bd" }[j.status]}"></span><span>${esc(j.name)}<br><span class="leer">${esc(j.info)}${j.naechst ? " · " + S.panel.next_time + " " + esc(j.naechst) : ""}</span></span></li>`).join("") + "</ul>";
+  if (!d.rolle && m !== clawdi) {
+    const regel = d.regel || [];
+    html += `<h3>${S.panel.regular}</h3>` + (regel.length ? "<ul>" + regel.map(r => `<li><span style="flex:1"><span class="wann">${esc(wannText(r.wann))}</span>${esc(r.text)}${r.claude ? ` <span class="leer">(${esc(S.panel.for_claude_short)})</span>` : ""}
+      ${r.claude ? "" : autoHinweis(r)}</span><button class="lk" data-weg="${r.zeile}" data-text="${esc(r.text)}">${S.panel.remove}</button></li>`).join("") + "</ul>"
+      : `<p class="leer">${esc(S.panel.regular_none)}</p>`);
+  }
+  if (!d.rolle) html += `<h3>${esc(tf(S.panel.new_task, { name: L.name }))}</h3>
+    <form id="neueAufgabe" class="nachricht"><select name="wann">${Object.entries(S.panel.when).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+    <input type="text" name="text" placeholder="${esc(S.panel.task_ph)}" required>
+    <input type="text" name="link" placeholder="${esc(S.panel.link_ph)}" style="flex:0 1 140px;min-width:110px">
+    <button class="px">${S.panel.add}</button></form>`;
   if (d.notiz) html += `<h3>${S.panel.note}</h3><p class="leer">${esc(d.notiz)}</p>`;
   if (d.rolle === "design") html += `<h3>${esc(tf(S.panel.design_new, { name: L.name }))}</h3>
     <form id="nachricht" class="nachricht"><select name="art">${S.panel.design_kinds.map(o => `<option>${esc(o)}</option>`).join("")}</select>
@@ -1418,7 +1464,11 @@ function zeigePanel(m) {
     <p class="leer">${esc(S.panel.design_info)}</p>`;
   else if (d.rolle === "hr") html += `<h3>${S.panel.hr_new}</h3>
     <form id="nachricht" class="nachricht"><input type="text" name="name" placeholder="${esc(S.panel.hr_name_ph)}" required style="flex:0 1 150px;min-width:120px">
-    <input type="text" name="text" placeholder="${esc(S.panel.hr_text_ph)}" required>
+    <input type="text" name="text" placeholder="${esc(S.panel.hr_text_ph)}" required style="flex-basis:100%">
+    <span class="leer" style="align-self:center">${esc(S.panel.hr_kind)}:</span>
+    <select name="art">${Object.entries(S.panel.hr_kinds).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+    <input type="text" name="mitarbeiter" placeholder="${esc(S.panel.hr_member_ph)}" required style="flex:0 1 110px;min-width:90px">
+    <button type="button" class="px" id="wuerfel" title="${esc(S.panel.hr_dice)}">🎲</button>
     <button class="px">${S.panel.hr_send}</button></form>
     <p class="leer">${esc(S.panel.hr_info)}</p>`;
   else html += `<h3>${esc(tf(S.panel.message_to, { name: L.name }))}</h3>
@@ -1430,6 +1480,49 @@ function zeigePanel(m) {
   document.getElementById("panel").style.display = "flex";
   document.getElementById("zu").onclick = schliessePanel;
   box.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => hake(cb, m));
+  // Automatisieren lassen: wird ein Claude-ToDo
+  box.querySelectorAll("button[data-auto]").forEach(b => b.onclick = () => anClaude(m, tf(b.dataset.sicher ? S.panel.prefix_automate : S.panel.prefix_auto_q, { text: b.dataset.auto })));
+  // regelmäßige Aufgabe entfernen
+  box.querySelectorAll("button[data-weg]").forEach(b => b.onclick = async () => {
+    if (!confirm(tf(S.panel.remove_confirm, { text: b.dataset.text }))) return;
+    const r = await fetch("/entfernen", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ zeile: b.dataset.weg, text: b.dataset.text }).toString() }).catch(() => null);
+    if (!r || !r.ok) alert(S.msg.remove_failed);
+    await ladeDaten(); const neu = alle.find(x => x.daten.name === d.name); if (neu) zeigePanel(neu);
+  });
+  // neue Aufgabe direkt beim Mitarbeiter
+  const na = box.querySelector("#neueAufgabe");
+  if (na) na.onsubmit = async ev => {
+    ev.preventDefault(); const t = na.text.value.trim(); if (!t) return;
+    const projekt = m === clawdi ? "General" : d.name;
+    const body = new URLSearchParams({ wann: na.wann.value, projekt, text: t, wer: "ich", link: na.link.value.trim(), antwort: "kurz" }).toString();
+    const r = await fetch("/neu", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }).catch(() => null);
+    if (!r || !r.ok) { alert(S.msg.save_failed); return; }
+    ton(TON_MUENZE); m.sag(S.say.noted, 2);
+    meldung(tf(S.msg.task_added, { name: esc(L.name), text: esc(t) }), null);
+    await ladeDaten();
+    const neu = alle.find(x => x.daten.name === d.name) || m;
+    const a = [...(neu.daten.regel || []), ...(neu.daten.aufgaben || [])].find(x => x.text === t);
+    if (a && (a.vielleicht || (a.auto !== null && a.auto !== undefined))) meldung(tf(S.msg.task_maybe_auto, { name: esc(L.name) }), neu);
+    if (offenesPanel) zeigePanel(neu);
+  };
+  // HR: Würfel für den Namen, feuern, wieder einstellen
+  const wf = box.querySelector("#wuerfel");
+  if (wf) { const fo = wf.form, neu = () => { fo.mitarbeiter.value = zufallsName(fo.art.value); }; neu(); wf.onclick = neu; fo.art.onchange = neu; }
+  box.querySelectorAll("button[data-feuern]").forEach(b => b.onclick = () => {
+    const x = alle.find(x => x.daten.name === b.dataset.feuern); if (!x) return;
+    if (!confirm(tf(S.panel.fire_confirm, { name: x.L.name, project: x.daten.name }))) return;
+    schliessePanel();
+    x.kuendigen(async () => {
+      const r = await fetch("/feuern", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "projekt=" + encodeURIComponent(x.daten.name) }).catch(() => null);
+      if (!r || !r.ok) alert(S.panel.fire_failed);
+      ladeDaten(true);
+    });
+  });
+  box.querySelectorAll("button[data-zurueck]").forEach(b => b.onclick = async () => {
+    const r = await fetch("/wiedereinstellen", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "projekt=" + encodeURIComponent(b.dataset.zurueck) }).catch(() => null);
+    if (!r || !r.ok) { alert(S.panel.fire_failed); return; }
+    schliessePanel(); ladeDaten(true);
+  });
   box.querySelectorAll("button[data-ok]").forEach(b => b.onclick = async () => {
     const r = await fetch("/oeffne", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "k=" + encodeURIComponent(b.dataset.ok) + "&i=" + b.dataset.i }).catch(() => null);
     if (!r || !r.ok) alert(S.msg.folder_missing);
@@ -1442,7 +1535,9 @@ function zeigePanel(m) {
   });
   document.getElementById("nachricht").onsubmit = async ev => {
     ev.preventDefault(); const fo = ev.target, t = fo.text.value.trim(); if (!t) return;
-    const text = d.rolle === "design" ? tf(S.panel.prefix_design, { kind: fo.art.value, text: t }) : d.rolle === "hr" ? tf(S.panel.prefix_idea, { name: fo.name.value.trim(), text: t }) : tf(S.panel.prefix_msg, { kind: fo.art.value, text: t });
+    const text = d.rolle === "design" ? tf(S.panel.prefix_design, { kind: fo.art.value, text: t })
+      : d.rolle === "hr" ? tf(S.panel.prefix_idea, { name: fo.name.value.trim(), text: t, member: fo.mitarbeiter.value.trim(), kind: fo.art.value })
+      : tf(S.panel.prefix_msg, { kind: fo.art.value, text: t });
     if (await anClaude(m, text)) { fo.text.value = ""; schliessePanel(); }
   };
 }
@@ -1514,7 +1609,7 @@ addEventListener("resize", groesse);
 function treffer(e) {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   let best = null;
-  for (const m of [...alle, ...besucher]) if (x >= m.x - 7 && x <= m.x + 7 && y >= m.y - 24 && y <= m.y + 1 && (!best || m.y > best.y)) best = m;
+  for (const m of [...alle.filter(m => !m.gekuendigt), ...besucher]) if (x >= m.x - 7 && x <= m.x + 7 && y >= m.y - 24 && y <= m.y + 1 && (!best || m.y > best.y)) best = m;
   for (const t of [katze, hund]) if (Math.abs(x - t.x) < 8 && y > t.y - 10 && y < t.y + 2) return t;
   if (stil === "beisl" && Math.abs(x - stammgast.x) < 7 && y > stammgast.y - 22 && y < stammgast.y + 2) return stammgast;
   if (best) return best;

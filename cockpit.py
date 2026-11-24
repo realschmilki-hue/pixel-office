@@ -286,14 +286,24 @@ def setze_haken(key: str, an: bool) -> None:
         os.replace(tmp, ERLEDIGT)
 
 
-def neue_aufgabe(wann: str, projekt: str, text: str, wer: str) -> str | None:
+REGELMAESSIG = ["daily", "weekdays", *kern.DAYS_EN]
+AUTO_MUSTER = re.compile(r"hochlad|upload|einplan|schedul|statisti|stats|analytic|bericht|report|backup|sicher(n|ung)|export|"
+                         r"herunterlad|download|zusammenfass|summar|übersetz|translat|verschieb|umbenenn|rename|sortier|"
+                         r"überwach|monitor|nachsehen|check|prüfen|post(en|e|s)?\b|teilen|share|sammeln|collect", re.I)
+
+
+def neue_aufgabe(wann: str, projekt: str, text: str, wer: str, link: str = "") -> str | None:
     """Hängt eine Zeile an aufgaben.txt an. Gibt eine Fehlermeldung zurück oder None."""
     sauber = lambda s: re.sub(r"[|\r\n]+", " ", s or "").strip()  # noqa: E731
-    projekt, text = sauber(projekt), sauber(text)
+    projekt, text, link = sauber(projekt), sauber(text), sauber(link)
     if not text:
         return tx("enter_text")
+    if link and not (re.match(r"https?://", link) or re.match(r"[A-Za-z]:[\\/]", link)):
+        link = "https://" + link if "." in link and " " not in link else ""
     heute = date.today()
-    if wann == "heute":
+    if wann in REGELMAESSIG:
+        tag = wann
+    elif wann == "heute":
         tag = heute
     elif wann == "morgen":
         tag = heute + timedelta(days=1)
@@ -302,7 +312,7 @@ def neue_aufgabe(wann: str, projekt: str, text: str, wer: str) -> str | None:
             tag = datetime.strptime(wann, "%Y-%m-%d").date()
         except ValueError:
             return tx("bad_date")
-    zeile = f"{tag} | {projekt or tx('general')} | {text}" + (" | Claude" if wer == "claude" else "")
+    zeile = f"{tag} | {projekt or tx('general')} | {text}" + (" | Claude" if wer == "claude" else "") + (f" | {link}" if link else "")
     with SCHREIBSPERRE:
         inhalt = AUFGABEN.read_text(encoding="utf-8-sig") if AUFGABEN.exists() else ""
         marke = "# ---- Neu eingetragen (ToDos und Bugs) ----"
@@ -311,6 +321,82 @@ def neue_aufgabe(wann: str, projekt: str, text: str, wer: str) -> str | None:
         if marke not in inhalt:
             inhalt = inhalt.rstrip("\n") + f"\n\n{marke}\n"
         AUFGABEN.write_text(inhalt.rstrip("\n") + f"\n{zeile}\n", encoding="utf-8")
+    return None
+
+
+JA = ("yes", "ja", "true", "1", "on")
+ARCHIV_MARKE = "#archiv# "
+
+
+def archiviert(k: dict) -> bool:
+    return (k.get("archiv") or k.get("archived") or "").lower() in JA
+
+
+def setze_konto(projekt: str, key: str, wert: str) -> bool:
+    """Einen Wert im Block [projekt] von konten.txt setzen (Kommentare und Reihenfolge bleiben)."""
+    with SCHREIBSPERRE:
+        zeilen = KONTEN.read_text(encoding="utf-8-sig").splitlines()
+        start = next((i for i, z in enumerate(zeilen) if z.strip() == f"[{projekt}]"), None)
+        if start is None:
+            return False
+        ende = next((i for i in range(start + 1, len(zeilen)) if zeilen[i].strip().startswith("[")), len(zeilen))
+        for i in range(start + 1, ende):
+            if re.match(rf"\s*{re.escape(key)}\s*=", zeilen[i], re.I):
+                zeilen[i] = f"{key} = {wert}"
+                break
+        else:
+            letzte = max((i for i in range(start, ende) if zeilen[i].strip()), default=start)
+            zeilen.insert(letzte + 1, f"{key} = {wert}")
+        KONTEN.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+    return True
+
+
+def schalte_aufgaben(projekt: str, aus: bool) -> None:
+    """Aufgaben eines gefeuerten Projekts auskommentieren (auch für den Mini-PC), beim Wiedereinstellen zurück."""
+    if not AUFGABEN.exists():
+        return
+    with SCHREIBSPERRE:
+        neu = []
+        for z in AUFGABEN.read_text(encoding="utf-8-sig").splitlines():
+            roh = z[len(ARCHIV_MARKE):] if z.startswith(ARCHIV_MARKE) else z
+            teile = roh.split("|")
+            passt = len(teile) >= 3 and teile[1].strip().lower() == projekt.lower() and not roh.lstrip().startswith("#")
+            if aus and passt and not z.startswith(ARCHIV_MARKE):
+                z = ARCHIV_MARKE + z
+            elif not aus and passt and z.startswith(ARCHIV_MARKE):
+                z = roh
+            neu.append(z)
+        AUFGABEN.write_text("\n".join(neu) + "\n", encoding="utf-8")
+
+
+def entferne_aufgabe(zeile: int, text: str) -> bool:
+    """Regelmäßige Aufgabe auskommentieren (#entfernt#). Nur wenn Zeile und Text zusammenpassen."""
+    with SCHREIBSPERRE:
+        zeilen = AUFGABEN.read_text(encoding="utf-8-sig").splitlines()
+        if not (1 <= zeile <= len(zeilen)):
+            return False
+        teile = [t.strip() for t in zeilen[zeile - 1].split("|")]
+        if len(teile) < 3 or teile[2] != text.strip():
+            return False
+        zeilen[zeile - 1] = "#entfernt# " + zeilen[zeile - 1]
+        AUFGABEN.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+    return True
+
+
+def feuern(projekt: str, an: bool = True) -> str | None:
+    """an=True: Mitarbeiter feuern (Projekt ins Archiv). an=False: wieder einstellen."""
+    w: list[str] = []
+    konten = lies_konten(w)
+    if projekt not in konten:
+        return "unknown project"
+    setze_konto(projekt, "Archiv", "yes" if an else "no")
+    schalte_aufgaben(projekt, aus=an)
+    if an:
+        jobs, _ = alle_jobs(datetime.now(), w)
+        ordne_jobs_zu(jobs, konten)
+        eigene = [j["name"] for j in jobs if j["projekt"] == projekt]
+        if eigene:
+            neue_aufgabe("heute", tx("general"), tx("fired_jobs", project=projekt, jobs=", ".join(eigene)), "claude")
     return None
 
 
@@ -371,6 +457,11 @@ def oeffne_link(key: str, i: int) -> str | None:
     return None
 
 
+def auto_vielleicht(a: dict) -> bool:
+    """Grobe Schätzung: klingt die Aufgabe automatisierbar? (Claude kann mit 'auto: ...' sicher markieren.)"""
+    return a.get("auto") is None and not a.get("manuell") and a["wer"] == "ich" and bool(AUTO_MUSTER.search(a["text"]))
+
+
 _frisch_zeit = [0.0]
 
 
@@ -395,12 +486,20 @@ def buero_daten(frisch: bool = False) -> dict:
     def kurz(a):
         links = a.get("links") or ([projekt_link[a["projekt"].lower()]] if projekt_link.get(a["projekt"].lower()) else [])
         return {"key": a["key"], "text": a["text"], "projekt": a["projekt"], "fertig": a["fertig"], "spaet": a["spaet"],
+                "auto": a.get("auto"), "vielleicht": auto_vielleicht(a), "wann": a["wann"],
                 "frage": bool(re.match(r"frage|question", a["text"], re.I)),
                 "links": [link_info(l, i) for i, l in enumerate(links)]}
 
+    def regel(a):
+        return {"zeile": a["zeile"], "text": a["text"], "wann": a["wann"], "auto": a.get("auto"),
+                "vielleicht": auto_vielleicht(a), "claude": a["wer"] == "claude"}
+
     namen = {p.lower() for p in konten}
-    projekte = []
+    projekte, archiv = [], []
     for p, k in konten.items():
+        if archiviert(k):
+            archiv.append({"name": p, "status": k.get("status", "")})
+            continue
         jp = [j for j in jobs if j["projekt"] == p]
         st = k.get("status", "")
         if re.search(r"ruht|paused|resting", st, re.I):
@@ -413,11 +512,13 @@ def buero_daten(frisch: bool = False) -> dict:
             zustand = "laeuft"
         projekte.append({
             "name": p, "status": st, "notiz": k.get("notiz", ""), "zustand": zustand,
+            "figur": {"name": k.get("member") or k.get("mitarbeiter") or "", "art": (k.get("species") or k.get("art") or "").lower()},
             "aufgaben": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() == p.lower()],
             "jobs": [{"name": j["name"], "status": j["status"], "info": j["info"], "naechst": j["naechst"]} for j in jp],
+            "regel": [regel(a) for a in aufgaben if "tage" in a and a["projekt"].lower() == p.lower()],
         })
     return {
-        "datum": str(heute), "uhr": jetzt.strftime("%H:%M"), "projekte": projekte,
+        "datum": str(heute), "uhr": jetzt.strftime("%H:%M"), "projekte": projekte, "archiv": archiv,
         "claude": [kurz(a) for a in heute_liste if a["wer"] == "claude"],
         "allgemein": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() not in namen],
         "probleme": [f"{j['name']}: {j['info']}" for j in jobs if j["status"] == "rot"],
@@ -503,7 +604,7 @@ def windows_meldung(titel: str, text: str, ziel: str = ADRESSE) -> None:
 def pruefe_meldungen(jetzt: datetime | None = None) -> int:
     """Ab 09:00: Windows-Meldung für heutige Aufgaben, die noch nicht gemeldet wurden."""
     jetzt = jetzt or datetime.now()
-    if jetzt.hour < 9:
+    if jetzt.hour < 9 or os.environ.get("PIXEL_OFFICE_NO_TOASTS"):
         return 0
     heute = jetzt.date()
     w: list[str] = []
@@ -641,7 +742,7 @@ def baue_seite(live: bool) -> str:
         vorschau.append(f"<h3>{e(tx('soon'))}</h3><ul class='klein'>" + "".join(
             f"<li><b>{a['datum'].strftime('%d.%m.')}</b> {e(a['projekt'])}: {e(a['text'])}</li>" for a in bald) + "</ul>")
 
-    projekt_optionen = "".join(f"<option>{e(p)}</option>" for p in konten) + f"<option>{e(tx('general'))}</option>"
+    projekt_optionen = "".join(f"<option>{e(p)}</option>" for p, k in konten.items() if not archiviert(k)) + f"<option>{e(tx('general'))}</option>"
     formular = f"""
 <form class="neu" method="post" action="/neu">
   <h3>{e(tx("new_todo"))}</h3>
@@ -665,6 +766,8 @@ def baue_seite(live: bool) -> str:
 
     karten = []
     for p, k in konten.items():
+        if archiviert(k):
+            continue
         zeilen = []
         for feld, label in (("mail", tx("f_mail")), ("user", tx("f_user")), ("link", tx("f_link"))):
             wert = k.get(feld, "")
@@ -687,6 +790,9 @@ def baue_seite(live: bool) -> str:
   <div class="kopf"><h3>{e(p)}</h3>{offen_html}</div>{status}
   <dl>{''.join(zeilen)}</dl></article>""")
     teile.append(f'<h2 class="abschnitt">{e(tx("projects"))}</h2><div class="raster">{"".join(karten)}</div>')
+    alt = [p for p, k in konten.items() if archiviert(k)]
+    if alt:
+        teile.append(f'<p class="hinweis">{e(tx("archived_list", names=", ".join(alt)))}</p>')
 
     reihen = []
     for j in sorted(jobs, key=lambda j: (j["ort"], j["name"])):
@@ -870,13 +976,24 @@ class Anfrage(BaseHTTPRequestHandler):
             return self._antwort(200, "ok")
         if self.path == "/neu":
             fehler = neue_aufgabe(daten.get("wann", "morgen"), daten.get("projekt", ""),
-                                  daten.get("text", ""), daten.get("wer", "ich"))
+                                  daten.get("text", ""), daten.get("wer", "ich"), daten.get("link", ""))
             if fehler:
                 return self._antwort(400, fehler)
             sync_im_hintergrund()
             if daten.get("antwort") == "kurz":
                 return self._antwort(200, "ok")
             return self._antwort(303, "", ziel="/uebersicht")
+        if self.path == "/entfernen" and daten.get("zeile"):
+            if not entferne_aufgabe(int(daten["zeile"]), daten.get("text", "")):
+                return self._antwort(409, "changed")
+            sync_im_hintergrund()
+            return self._antwort(200, "ok")
+        if self.path in ("/feuern", "/wiedereinstellen") and daten.get("projekt"):
+            fehler = feuern(daten["projekt"], an=self.path == "/feuern")
+            if fehler:
+                return self._antwort(400, fehler)
+            sync_im_hintergrund()
+            return self._antwort(200, "ok")
         if self.path == "/einstellung" and daten.get("sprache"):
             code = daten["sprache"]
             if code not in [k for k, _ in sprachen()]:

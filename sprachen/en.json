@@ -13,10 +13,46 @@
     "off": "OFF",
     "sound_tip": "Sound on or off",
     "overview": "OVERVIEW",
-    "styles": { "station": "Space station", "loft": "Loft", "neon": "Neon", "beisl": "Beisl (Viennese pub)" },
-    "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-    "weekdays_short": ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
-    "species": { "mensch": "Human", "alien": "Alien", "katze": "Cat", "hund": "Dog", "frosch": "Frog", "pinguin": "Penguin", "baer": "Bear", "roboter": "Robot", "walross": "Walrus" }
+    "styles": {
+      "station": "Space station",
+      "loft": "Loft",
+      "neon": "Neon",
+      "beisl": "Beisl (Viennese pub)"
+    },
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ],
+    "weekdays_short": [
+      "SUN",
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT"
+    ],
+    "species": {
+      "mensch": "Human",
+      "alien": "Alien",
+      "katze": "Cat",
+      "hund": "Dog",
+      "frosch": "Frog",
+      "pinguin": "Penguin",
+      "baer": "Bear",
+      "roboter": "Robot",
+      "walross": "Walrus"
+    }
   },
   "canvas": {
     "station_sign": "STATION {name}  * DECK 3",
@@ -45,59 +81,252 @@
     "designer": "Pixel Pia",
     "hr": "Hilde",
     "names": {
-      "mensch": ["Sam", "Robin", "Alex", "Jamie", "Kim", "Charlie", "Toni"],
-      "alien": ["Xelu", "Quorx", "Bleep", "Zyx"],
-      "katze": ["Minka", "Tiger", "Socks"],
-      "hund": ["Rex", "Buddy", "Lucky"],
-      "frosch": ["Hoppy", "Kermi"],
-      "pinguin": ["Pingu", "Frosty"],
-      "baer": ["Bruno", "Teddy"]
+      "mensch": [
+        "Sam",
+        "Robin",
+        "Alex",
+        "Jamie",
+        "Kim",
+        "Charlie",
+        "Toni"
+      ],
+      "alien": [
+        "Xelu",
+        "Quorx",
+        "Bleep",
+        "Zyx"
+      ],
+      "katze": [
+        "Minka",
+        "Tiger",
+        "Socks"
+      ],
+      "hund": [
+        "Rex",
+        "Buddy",
+        "Lucky"
+      ],
+      "frosch": [
+        "Hoppy",
+        "Kermi"
+      ],
+      "pinguin": [
+        "Pingu",
+        "Frosty"
+      ],
+      "baer": [
+        "Bruno",
+        "Teddy"
+      ],
+      "roboter": [
+        "Bolt",
+        "Gizmo",
+        "Robo",
+        "Sparky"
+      ]
     }
   },
   "say": {
     "species": {
-      "hund": ["WOOF! BUG FIXED.", "WHO HAS TREATS?", "I'LL CHASE THE BUG!"],
-      "katze": ["MEOW. NOT IN THE MOOD.", "I NEED A BREAK", "KEYBOARD IS WARM"],
-      "alien": ["EARTHLINGS...", "MY UFO IS PARKED BADLY", "BEAM ME UP"],
-      "mensch": ["ON A ROLL!", "ALMOST DONE...", "WHERE IS MY PEN?"],
-      "frosch": ["RIBBIT!", "HOP HOP", "CAUGHT A FLY!"],
-      "pinguin": ["TOO WARM IN HERE", "WHERE IS THE AC?", "WADDLE..."],
-      "baer": ["HONEY BREAK?", "GRRR.", "HIBERNATION SOON"],
-      "roboter": ["BEEP BOOP", "OIL BREAK?", "COMPUTING..."]
+      "hund": [
+        "WOOF! BUG FIXED.",
+        "WHO HAS TREATS?",
+        "I'LL CHASE THE BUG!"
+      ],
+      "katze": [
+        "MEOW. NOT IN THE MOOD.",
+        "I NEED A BREAK",
+        "KEYBOARD IS WARM"
+      ],
+      "alien": [
+        "EARTHLINGS...",
+        "MY UFO IS PARKED BADLY",
+        "BEAM ME UP"
+      ],
+      "mensch": [
+        "ON A ROLL!",
+        "ALMOST DONE...",
+        "WHERE IS MY PEN?"
+      ],
+      "frosch": [
+        "RIBBIT!",
+        "HOP HOP",
+        "CAUGHT A FLY!"
+      ],
+      "pinguin": [
+        "TOO WARM IN HERE",
+        "WHERE IS THE AC?",
+        "WADDLE..."
+      ],
+      "baer": [
+        "HONEY BREAK?",
+        "GRRR.",
+        "HIBERNATION SOON"
+      ],
+      "roboter": [
+        "BEEP BOOP",
+        "OIL BREAK?",
+        "COMPUTING..."
+      ]
     },
-    "sleep": ["ZZZ...", "SNORE", "JUST 5 MORE MINUTES..."],
-    "panic": ["OH NO!", "WHO BROKE THIS?", "IT'S ON FIRE!", "HELP!"],
-    "soon": ["COMING SOON...", "STILL WAITING", "READY TO GO!"],
-    "wave": ["HELLO? OVER HERE!", "YOU! A TASK!", "GOT A MINUTE?", "PSST! HERE!"],
-    "coffee": ["COFFEE IS LIFE", "ONE MORE...", "AH, THAT'S GOOD", "WHO FINISHED THE POT?"],
-    "gaming": ["ONE MORE ROUND!", "GG!", "LAG!!!", "JUST A QUICK GAME"],
+    "sleep": [
+      "ZZZ...",
+      "SNORE",
+      "JUST 5 MORE MINUTES..."
+    ],
+    "panic": [
+      "OH NO!",
+      "WHO BROKE THIS?",
+      "IT'S ON FIRE!",
+      "HELP!"
+    ],
+    "soon": [
+      "COMING SOON...",
+      "STILL WAITING",
+      "READY TO GO!"
+    ],
+    "wave": [
+      "HELLO? OVER HERE!",
+      "YOU! A TASK!",
+      "GOT A MINUTE?",
+      "PSST! HERE!"
+    ],
+    "coffee": [
+      "COFFEE IS LIFE",
+      "ONE MORE...",
+      "AH, THAT'S GOOD",
+      "WHO FINISHED THE POT?"
+    ],
+    "gaming": [
+      "ONE MORE ROUND!",
+      "GG!",
+      "LAG!!!",
+      "JUST A QUICK GAME"
+    ],
     "chats": [
-      ["DID YOU SEE THAT?", "SEE WHAT?", "THE PRINTER IS STILL ALIVE!"],
-      ["MONDAY AGAIN?", "IT'S TUESDAY.", "ALSO BAD."],
-      ["WHO FINISHED THE COFFEE?", "THE CAT!", "AGAIN..."],
-      ["HOW IS YOUR PROJECT?", "GOING WELL!", "...KIND OF."],
-      ["WEEKEND PLANS?", "SLEEP.", "GOOD PLAN."],
-      ["I FOUND A BUG", "IT'S A FEATURE!", "TRUE."],
-      ["MEETING AT 3?", "WHAT MEETING?", "EXACTLY."],
-      ["THE BOSS IS COMING TODAY", "I'M SICK", "YOU'RE STANDING HERE"]
+      [
+        "DID YOU SEE THAT?",
+        "SEE WHAT?",
+        "THE PRINTER IS STILL ALIVE!"
+      ],
+      [
+        "MONDAY AGAIN?",
+        "IT'S TUESDAY.",
+        "ALSO BAD."
+      ],
+      [
+        "WHO FINISHED THE COFFEE?",
+        "THE CAT!",
+        "AGAIN..."
+      ],
+      [
+        "HOW IS YOUR PROJECT?",
+        "GOING WELL!",
+        "...KIND OF."
+      ],
+      [
+        "WEEKEND PLANS?",
+        "SLEEP.",
+        "GOOD PLAN."
+      ],
+      [
+        "I FOUND A BUG",
+        "IT'S A FEATURE!",
+        "TRUE."
+      ],
+      [
+        "MEETING AT 3?",
+        "WHAT MEETING?",
+        "EXACTLY."
+      ],
+      [
+        "THE BOSS IS COMING TODAY",
+        "I'M SICK",
+        "YOU'RE STANDING HERE"
+      ]
     ],
     "chats_station": [
-      ["DID YOU SEE THE UFO?", "WHICH UFO?", "EXACTLY THAT ONE."],
-      ["HOW IS THE WEATHER?", "MINUS 270 DEGREES.", "SAME AS YESTERDAY."],
-      ["WHO LEFT THE AIRLOCK OPEN?", "...", "ZORG!"]
+      [
+        "DID YOU SEE THE UFO?",
+        "WHICH UFO?",
+        "EXACTLY THAT ONE."
+      ],
+      [
+        "HOW IS THE WEATHER?",
+        "MINUS 270 DEGREES.",
+        "SAME AS YESTERDAY."
+      ],
+      [
+        "WHO LEFT THE AIRLOCK OPEN?",
+        "...",
+        "ZORG!"
+      ]
     ],
     "chats_beisl": [
-      ["SERVUS, HOW'S IT GOING?", "PASST SCHO. ALL GOOD.", "WELL THEN."],
-      ["FANCY A BEER?", "IT'S 10 IN THE MORNING!", "SO?"],
-      ["THAT'S A BUG.", "WURSCHT. DOESN'T MATTER.", "EH."],
-      ["OIDA, THE SERVER!", "WHAT ABOUT IT?", "IT'S RUNNING. PHEW."],
-      ["DID YOU SEE THE SKI RACE?", "NO, I WAS WORKING.", "NO WAY!"]
+      [
+        "SERVUS, HOW'S IT GOING?",
+        "PASST SCHO. ALL GOOD.",
+        "WELL THEN."
+      ],
+      [
+        "FANCY A BEER?",
+        "IT'S 10 IN THE MORNING!",
+        "SO?"
+      ],
+      [
+        "THAT'S A BUG.",
+        "WURSCHT. DOESN'T MATTER.",
+        "EH."
+      ],
+      [
+        "OIDA, THE SERVER!",
+        "WHAT ABOUT IT?",
+        "IT'S RUNNING. PHEW."
+      ],
+      [
+        "DID YOU SEE THE SKI RACE?",
+        "NO, I WAS WORKING.",
+        "NO WAY!"
+      ]
     ],
-    "boss": ["ALL ON TRACK, FOLKS?", "GREAT WORK!", "WHO TOOK MY COFFEE?", "NO BREAKS!", "KEEP IT UP!"],
-    "boss_beisl": ["HEAST, BACK TO WORK!", "WHO'S RUNNING A TAB?", "ALRIGHT, LADS!", "LESS GOSSIP!"],
-    "coffee_beisl": ["A MELANGE, PLEASE!", "JUST A SMALL BEER", "PROST!", "A SPRITZER ALWAYS WORKS", "WAITER!"],
-    "beisl": ["OIDA!", "PASST SCHO.", "HEAST, IT WORKS!", "WURSCHT.", "SERVUS!", "NA GEH...", "LEIWAND!", "I CAN'T BELIEVE IT"],
-    "regular": ["THINGS WERE BETTER BACK THEN.", "ANOTHER BEER, RESI!", "I'LL PAY TOMORROW.", "THIS INTERNET THING WON'T LAST.", "I'VE SAT HERE SINCE 1974.", "SNORE... WHAT? I WASN'T SLEEPING!"],
+    "boss": [
+      "ALL ON TRACK, FOLKS?",
+      "GREAT WORK!",
+      "WHO TOOK MY COFFEE?",
+      "NO BREAKS!",
+      "KEEP IT UP!"
+    ],
+    "boss_beisl": [
+      "HEAST, BACK TO WORK!",
+      "WHO'S RUNNING A TAB?",
+      "ALRIGHT, LADS!",
+      "LESS GOSSIP!"
+    ],
+    "coffee_beisl": [
+      "A MELANGE, PLEASE!",
+      "JUST A SMALL BEER",
+      "PROST!",
+      "A SPRITZER ALWAYS WORKS",
+      "WAITER!"
+    ],
+    "beisl": [
+      "OIDA!",
+      "PASST SCHO.",
+      "HEAST, IT WORKS!",
+      "WURSCHT.",
+      "SERVUS!",
+      "NA GEH...",
+      "LEIWAND!",
+      "I CAN'T BELIEVE IT"
+    ],
+    "regular": [
+      "THINGS WERE BETTER BACK THEN.",
+      "ANOTHER BEER, RESI!",
+      "I'LL PAY TOMORROW.",
+      "THIS INTERNET THING WON'T LAST.",
+      "I'VE SAT HERE SINCE 1974.",
+      "SNORE... WHAT? I WASN'T SLEEPING!"
+    ],
     "todos_waiting": "I HAVE {n} TODOS. TELL ME WHEN!",
     "boss_here": "UH OH, THE BOSS!",
     "noted": "NOTED! BEEP.",
@@ -112,34 +341,94 @@
     "yum_schnitzel": "YUM, SCHNITZEL!",
     "cake": "CAKE!",
     "water_break": "WATER BREAK",
-    "party": ["FOR SHE'S A JOLLY GOOD FELLOW!", "HAPPY BIRTHDAY, {name}!", "HAPPY BIRTHDAY!", "CAKE!"],
+    "party": [
+      "FOR SHE'S A JOLLY GOOD FELLOW!",
+      "HAPPY BIRTHDAY, {name}!",
+      "HAPPY BIRTHDAY!",
+      "CAKE!"
+    ],
     "thanks_all": "THANKS, EVERYONE!",
     "hohoho": "HO HO HO!",
     "be_good": "BE GOOD!",
-    "cat_on_desk": ["SCHNURRLI, GET DOWN!", "NOT ON THE KEYBOARD!", "FINE, STAY THERE."],
-    "dog_pet": ["GOOD BOY, WALDI!", "WHO'S A GOOD DOG?", "HEY BUDDY!"],
+    "cat_on_desk": [
+      "SCHNURRLI, GET DOWN!",
+      "NOT ON THE KEYBOARD!",
+      "FINE, STAY THERE."
+    ],
+    "dog_pet": [
+      "GOOD BOY, WALDI!",
+      "WHO'S A GOOD DOG?",
+      "HEY BUDDY!"
+    ],
     "done_yay": "YAY, DONE!",
     "done": "DONE!",
     "fresh": "DATA FRESH! BEEP.",
     "hello_new": "HELLO EVERYONE! I'M {name}!",
     "welcome": "WELCOME, {name}! YOU'RE ON {project} NOW.",
-    "window_alien": ["HELLO EARTHLINGS!", "IS THIS EARTH?", "WE COME IN PEACE", "DO YOU HAVE WIFI?", "NICE OFFICE!"],
+    "window_alien": [
+      "HELLO EARTHLINGS!",
+      "IS THIS EARTH?",
+      "WE COME IN PEACE",
+      "DO YOU HAVE WIFI?",
+      "NICE OFFICE!"
+    ],
     "door_alien": "WRONG SPACESHIP. SORRY!",
-    "banners": ["SERVUS!", "{name}", "SUBSCRIBE!", "TAKE A BREAK!"],
-    "zeppelin": ["PIXEL COLA * DRINK ME * ", "YOUR AD HERE * ", "ROBO PIZZA 24/7 * "],
-    "float": ["WHEEE!", "ZERO G!", "MY COFFEE IS FLOATING AWAY!", "WHO TURNED OFF GRAVITY?"],
+    "banners": [
+      "SERVUS!",
+      "{name}",
+      "SUBSCRIBE!",
+      "TAKE A BREAK!"
+    ],
+    "zeppelin": [
+      "PIXEL COLA * DRINK ME * ",
+      "YOUR AD HERE * ",
+      "ROBO PIZZA 24/7 * "
+    ],
+    "float": [
+      "WHEEE!",
+      "ZERO G!",
+      "MY COFFEE IS FLOATING AWAY!",
+      "WHO TURNED OFF GRAVITY?"
+    ],
     "gravity_back": "GRAVITY IS BACK.",
-    "blackout": ["WHO PULLED THE PLUG?", "I CAN'T SEE!", "MY CODE!", "ANYONE GOT A FLASHLIGHT?"],
+    "blackout": [
+      "WHO PULLED THE PLUG?",
+      "I CAN'T SEE!",
+      "MY CODE!",
+      "ANYONE GOT A FLASHLIGHT?"
+    ],
     "power_back": "POWER IS BACK!",
-    "disco": ["DISCO!", "PARTY!", "BEST SONG EVER!", "DANCE!"],
+    "disco": [
+      "DISCO!",
+      "PARTY!",
+      "BEST SONG EVER!",
+      "DANCE!"
+    ],
     "round": "A ROUND ON THE HOUSE!",
-    "prost": ["PROST!", "CHEERS!", "ZUM WOHL!", "THANKS, RESI!"],
-    "darts": ["NICE THROW!", "MISSED...", "180!"],
+    "prost": [
+      "PROST!",
+      "CHEERS!",
+      "ZUM WOHL!",
+      "THANKS, RESI!"
+    ],
+    "darts": [
+      "NICE THROW!",
+      "MISSED...",
+      "180!"
+    ],
     "bullseye": "BULLSEYE!",
     "boss_click": "I'M WATCHING YOU!",
     "boss_click_beisl": "HEAST, BACK TO WORK!",
     "pizza_click": "BUON APPETITO!",
-    "landlady_click": "ENJOY YOUR MEAL!"
+    "landlady_click": "ENJOY YOUR MEAL!",
+    "fired_bye": [
+      "BYE EVERYONE!",
+      "IT WAS A PLEASURE.",
+      "I TAKE MY STAPLER WITH ME.",
+      "SEE YOU AROUND!"
+    ],
+    "fired_hr": "ALL THE BEST, {name}!",
+    "rehired": "I'M BACK!"
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -166,7 +455,10 @@
     "save_failed": "Could not save the message. Is the Pixel Office program running?",
     "tick_failed": "Could not save the checkmark. Is the Pixel Office program running?",
     "folder_missing": "Folder or file not found.",
-    "new_hire": "<b>New on the team:</b> {name} ({species}) now takes care of <b>{project}</b>. Hilde from HR did the hiring."
+    "new_hire": "<b>New on the team:</b> {name} ({species}) now takes care of <b>{project}</b>. Hilde from HR did the hiring.",
+    "task_added": "<b>{name}</b> has a new task: {text}",
+    "task_maybe_auto": "<b>{name}</b> thinks: this could probably be automated. Click {name} and ask Claude.",
+    "remove_failed": "Could not remove the task (the task file changed). Reload and try again."
   },
   "panel": {
     "department": "Department",
@@ -185,7 +477,12 @@
     "next_time": "next time",
     "note": "Note",
     "message_to": "Message to {name}",
-    "kinds": ["Bug", "Info", "Idea", "Question"],
+    "kinds": [
+      "Bug",
+      "Info",
+      "Idea",
+      "Question"
+    ],
     "msg_ph": "e.g. A player reports: button X doesn't work on mobile",
     "msg_ph_claude": "e.g. Please work through all Claude todos",
     "send": "SEND",
@@ -197,7 +494,15 @@
     "design_none": "None. Pia is doodling.",
     "design_hint": "Tell Claude \"work on the design jobs\" in a session, and Claude builds them into the office.",
     "design_new": "New job for {name}",
-    "design_kinds": ["New character", "New style", "New event", "New decoration", "New language", "Change", "Other"],
+    "design_kinds": [
+      "New character",
+      "New style",
+      "New event",
+      "New decoration",
+      "New language",
+      "Change",
+      "Other"
+    ],
     "design_ph": "e.g. A hamster that powers the office in its wheel",
     "design_send": "ORDER",
     "design_info": "Becomes a Claude todo. Pia carries the note to Clawdi.",
@@ -211,12 +516,54 @@
     "hr_name_ph": "Name, e.g. Craft blog",
     "hr_text_ph": "What is it about? Platform, goal, ideas",
     "hr_send": "SUBMIT",
-    "hr_info": "Becomes a Claude todo. Once you say \"start\", Claude sets up the project and a new team member moves in here.",
+    "hr_info": "Becomes a Claude todo. Nobody is hired yet: only when you say \"start\" does Claude set up the project, and then the new team member moves in here.",
     "prefix_msg": "{kind} (from you): {text}",
     "prefix_answer": "Answer to \"{question}\": {text}",
     "prefix_design": "Design job (from you, {kind}): {text}",
-    "prefix_idea": "Project idea (from you): {name}: {text}",
-    "general": "General"
+    "prefix_idea": "Project idea (from you): {name}: {text} / Team member: {member} ({kind})",
+    "general": "General",
+    "fire": "LET GO",
+    "rehire": "REHIRE",
+    "former": "Former team members",
+    "former_none": "Nobody has been let go yet.",
+    "fire_confirm": "Let {name} go? The project \"{project}\" moves to the archive: no desk, no daily tasks. Nothing is deleted and you can rehire any time.",
+    "fire_failed": "Could not change the team. Is the Pixel Office program running?",
+    "hr_kind": "Team member",
+    "hr_kinds": {
+      "human": "Human",
+      "other": "Other (alien, robot)",
+      "animal": "Animal"
+    },
+    "hr_member_ph": "Name",
+    "hr_dice": "Random name",
+    "new_task": "New task for {name}",
+    "when": {
+      "daily": "Daily",
+      "weekdays": "Weekdays",
+      "monday": "Mondays",
+      "tuesday": "Tuesdays",
+      "wednesday": "Wednesdays",
+      "thursday": "Thursdays",
+      "friday": "Fridays",
+      "saturday": "Saturdays",
+      "sunday": "Sundays",
+      "heute": "Once, today",
+      "morgen": "Once, tomorrow"
+    },
+    "task_ph": "e.g. Answer new comments",
+    "link_ph": "Link (optional)",
+    "add": "ADD",
+    "regular": "Regular tasks",
+    "regular_none": "No regular tasks yet. Add one below.",
+    "remove": "REMOVE",
+    "remove_confirm": "Remove this regular task?\n\n{text}\n\n(It is only commented out in the task file.)",
+    "auto_yes": "Claude can automate this",
+    "auto_maybe": "Could probably be automated",
+    "automate": "AUTOMATE IT",
+    "ask_claude": "ASK CLAUDE",
+    "prefix_automate": "Automate (from you): {text}",
+    "prefix_auto_q": "Can this be automated? (from you): {text}",
+    "for_claude_short": "for Claude"
   },
   "server": {
     "title": "Pixel Office: overview",
@@ -280,6 +627,8 @@
     "no_windows_tasks": "Windows tasks could not be read.",
     "accounts_unreadable": "The accounts file could not be read: {err}",
     "enter_text": "Please enter a text.",
-    "bad_date": "Date not understood."
+    "bad_date": "Date not understood.",
+    "fired_jobs": "Project {project} was archived (team member let go). Its automatic jobs still run: {jobs}. Should I stop them?",
+    "archived_list": "Archived (team member let go): {names}. Rehire in the office at Hilde (HR)."
   }
 }

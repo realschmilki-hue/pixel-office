@@ -13,7 +13,7 @@ Made for people who run several side projects (newsletters, social media pages, 
 - **What runs automatically.** Scheduled Windows tasks and scheduled Claude runs, each with a green, yellow or red status.
 - **Talk to Claude through your team.** Send a bug, idea or question to a team member. It becomes a to-do for Claude in the task file. Claude can also ask *you* questions, and your answer goes back the same way.
 - **Pixel Pia (design)** takes orders for the office itself: new characters, styles, events, decorations, languages.
-- **Hilde (HR)** collects new project ideas. Once Claude sets a project up, Hilde welcomes the new hire at the door.
+- **Hilde (HR)** collects new project ideas. Choose a human, an animal or something else, and roll a random name. Nobody is hired until the project starts: then Hilde welcomes the new hire at the door. Projects you stop: let the team member go (they pack a box and leave). Nothing is deleted, and you can rehire them any time.
 - **Four office styles:** space station (UFOs, aliens at the window, zero-g alarms), loft (hot-air balloons, pigeons, blackouts), neon (flying cars, blimps, disco) and a Viennese *Beisl* pub (tram, horse carriage, a regular who has been sitting there since 1974).
 - **Office life:** coffee breaks, chats, a gaming corner, boss visits, printer jams, pizza, Friday cake, a cat and a dog, and holidays.
 - Optional **Windows notifications** and a daily **phone message** through [ntfy](https://ntfy.sh).
@@ -47,11 +47,13 @@ daily      | My Blog    | Fix the broken image on /about | Claude
 
 - **When:** `daily`, `weekdays`, weekdays like `monday,thursday`, or a date (it stays until checked off).
 - **`| Claude`** marks a to-do for Claude instead of you.
+- **`| auto: hint`** means Claude checked it and it can run automatically. The office shows a robot with an "Automate it" button. Tasks that merely *sound* automatable (upload, schedule, report, ...) get a softer "could probably be automated" hint. **`| manual`** silences it.
+- You can also add regular tasks right in the office: click a team member, pick "Daily", "Weekdays", a weekday or "Once", and type the task.
 - **Links:** a web address or a folder path (`C:\...`). They become buttons.
 
 ### Project status
 
-In `konten.txt`, a `Status` that contains `paused` makes the team member sleep. `coming soon` makes them wait at their desk. If a job of the project fails, they panic.
+In `konten.txt`, a `Status` that contains `paused` makes the team member sleep. `coming soon` makes them wait at their desk. If a job of the project fails, they panic. Optional keys: `Member = Socks` and `Species = human`, `animal` or `other` choose the team member. `Archiv = yes` means the team member was let go.
 
 ### Phone message (optional)
 

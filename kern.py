@@ -149,16 +149,21 @@ def lies_aufgaben(datei: Path, warnungen: list[str]) -> list[dict]:
             warnungen.append(kt("bad_line", nr=nr, z=zeile))
             continue
         wann, projekt, text = teile[:3]
-        wer, links = "ich", []
-        for extra in teile[3:]:  # weitere Spalten: "Claude" oder Links (Webseite oder Ordner/Datei)
+        wer, links, auto, manuell = "ich", [], None, False
+        for extra in teile[3:]:  # weitere Spalten: "Claude", Links, "auto: Hinweis", "manuell"
             if extra.lower() == "claude":
                 wer = "claude"
+            elif re.match(r"auto\b", extra, re.I):
+                auto = extra.split(":", 1)[1].strip() if ":" in extra else ""
+            elif extra.lower() in ("manuell", "manual"):
+                manuell = True
             elif re.match(r"https?://", extra) or re.match(r"[A-Za-z]:[\\/]", extra):
                 links.append(extra)
             elif extra:
                 warnungen.append(kt("bad_extra", nr=nr, x=extra))
         w = wann.lower()
-        a = {"wann": wann, "projekt": projekt, "text": text, "wer": wer, "zeile": nr, "links": links}
+        a = {"wann": wann, "projekt": projekt, "text": text, "wer": wer, "zeile": nr, "links": links,
+             "auto": auto, "manuell": manuell}
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", w):
             try:
                 a["datum"] = datetime.strptime(w, "%Y-%m-%d").date()
