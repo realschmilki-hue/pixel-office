@@ -52,7 +52,10 @@
       "baer": "Bear",
       "roboter": "Robot",
       "walross": "Walrus"
-    }
+    },
+    "restart": "RESTART",
+    "restart_tip": "Restart the Pixel Office program (e.g. after design changes)",
+    "restarting": "RESTARTING..."
   },
   "canvas": {
     "station_sign": "STATION {name}  * DECK 3",
@@ -70,7 +73,52 @@
     "plate_design": "DESIGN",
     "plate_hr": "HR / HIRING",
     "meow": "MEOW",
-    "coo": "COO"
+    "coo": "COO",
+    "studio": "DESIGN STUDIO",
+    "hr_office": "HR OFFICE",
+    "knock": "KNOCK KNOCK",
+    "ticktock": "TICK TOCK",
+    "jam": "JAMMED!",
+    "glug": "GLUG",
+    "oxygen": "+1 OXYGEN",
+    "highscore": "HIGH SCORE!",
+    "oops": "OOPS",
+    "order_pizza": "ORDERING PIZZA...",
+    "order_schnitzel": "ONE SCHNITZEL, PLEASE!",
+    "news": "BREAKING: CAT ASLEEP ON KEYBOARD * PRINTER JAMMED AGAIN * COFFEE PRICES SKYROCKET * ",
+    "hot": {
+      "door": "Door: who's knocking?",
+      "window": "Window: look outside",
+      "clock": "Clock",
+      "printer": "Printer",
+      "coffee": "Coffee machine: send someone for coffee",
+      "tap": "Beer tap: send someone for a drink",
+      "water": "Water cooler",
+      "shelf": "Schnapps shelf",
+      "plant": "Plant",
+      "device": {
+        "station": "Server rack",
+        "loft": "Record player",
+        "neon": "Arcade machine",
+        "beisl": "Jukebox"
+      },
+      "tv": "TV: switch channel",
+      "table": "Table: order food",
+      "sofa": "Sofa: someone plays a round",
+      "basket": "Cat basket",
+      "tree": "Christmas tree",
+      "chill": {
+        "station": "Hydro garden",
+        "loft": "Bookshelf",
+        "neon": "Lava lamp",
+        "beisl": "Tiled stove"
+      },
+      "dart": "Dartboard",
+      "disco": "Neon sign: disco!",
+      "gravity": "Station sign: gravity off!",
+      "round": "Pub sign: a round on the house!",
+      "lights": "Fairy lights: blackout!"
+    }
   },
   "people": {
     "boss": "Director Walrus",
@@ -428,7 +476,8 @@
       "SEE YOU AROUND!"
     ],
     "fired_hr": "ALL THE BEST, {name}!",
-    "rehired": "I'M BACK!"
+    "rehired": "I'M BACK!",
+    "busy": "LATER, I'M BUSY!"
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -458,7 +507,9 @@
     "new_hire": "<b>New on the team:</b> {name} ({species}) now takes care of <b>{project}</b>. Hilde from HR did the hiring.",
     "task_added": "<b>{name}</b> has a new task: {text}",
     "task_maybe_auto": "<b>{name}</b> thinks: this could probably be automated. Click {name} and ask Claude.",
-    "remove_failed": "Could not remove the task (the task file changed). Reload and try again."
+    "remove_failed": "Could not remove the task (the task file changed). Reload and try again.",
+    "copied": "Copied. Paste it into a Claude session.",
+    "restart_failed": "The program did not come back. Start it with start.cmd."
   },
   "panel": {
     "department": "Department",
@@ -563,7 +614,12 @@
     "ask_claude": "ASK CLAUDE",
     "prefix_automate": "Automate (from you): {text}",
     "prefix_auto_q": "Can this be automated? (from you): {text}",
-    "for_claude_short": "for Claude"
+    "for_claude_short": "for Claude",
+    "reply": "REPLY",
+    "copy": "COPY",
+    "reply_ph": "Your reply for Claude",
+    "claude_for_project": "Claude todos for this project",
+    "prefix_reply": "Reply to \"{todo}\" (from you): {text}"
   },
   "server": {
     "title": "Pixel Office: overview",

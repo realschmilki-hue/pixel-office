@@ -67,6 +67,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
   <select class="px" id="stilWahl"></select>
   <select class="px" id="sprachWahl"></select>
   <button class="px" id="tonKnopf"></button>
+  <button class="px" id="neustartKnopf"></button>
   <a class="px" href="/uebersicht" id="uebersichtLink"></a>
 </div>
 <div id="banner"></div>
@@ -552,6 +553,11 @@ function festHut() {
 /* ================================================================ Tische, Wege */
 const REIHEN = [92, 132, 172], GAENGE = [64, 114, 154, 194], FLUR_X = 254;
 let tische = [];
+// Pia (Design) und Hilde (HR) sitzen an eigenen, schicken Tischen rechts neben dem Gang
+const SONDERTISCHE = [
+  { x: 262, y: 100, w: 30, spezial: "design" },
+  { x: 262, y: 156, w: 30, spezial: "hr" },
+].map(t => ({ ...t, cx: t.x + Math.floor(t.w / 2), sitzY: t.y + 5, gangY: t.y + 22, deko: 7 }));
 function verteileTische(n) {
   const spalten = Math.max(4, Math.ceil(n / 3)), breite = 238 / spalten, w = Math.min(44, Math.floor(breite - 10));
   tische = [];
@@ -560,6 +566,7 @@ function verteileTische(n) {
     const x = Math.round(10 + s * breite), y = REIHEN[r];
     tische.push({ x, y, w, cx: x + Math.floor(w / 2), sitzY: y + 5, gangY: y + 22, deko: hash("t" + i) });
   }
+  tische.push(...SONDERTISCHE);
 }
 function gangVon(y) { let best = null, bd = 99; for (const g of GAENGE) { const d = Math.abs(g - y); if (d < bd) { bd = d; best = g; } } return bd <= 9 ? best : null; }
 function route(f, z) {
@@ -977,7 +984,45 @@ function zeichneKaffee() {
   if (stil === "neon") { R(360, 26, 18, 32, "#3b2f63"); R(362, 29, 14, 10, Math.sin(T * 5) > 0 ? "#5ef1ff" : "#ff5ec7"); R(364, 44, 3, 3, "#e03131"); R(370, 44, 3, 3, "#ffd43b"); txt("ARC", 363, 50, "#ffd43b"); }
   if (stil === "station") { R(360, 30, 18, 28, "#20273a"); for (let i = 0; i < 4; i++) R(363, 33 + i * 6, 12, 3, Math.sin(T * 2 + i) > 0 ? "#74c0fc" : "#1c3a5c"); }
 }
+function zeichneSondertisch(t, m) {
+  const pia = t.spezial === "design", sitzt = m && m.imSitz && !m.weg.length;
+  const akzent = pia ? "#e64980" : "#0ca678";
+  R(t.x - 5, t.y + 1, t.w + 10, 18, pia ? "rgba(230,73,128,.22)" : "rgba(12,166,120,.2)");          // Teppich
+  for (let x = t.x - 5; x < t.x + t.w + 5; x += 3) P(x, t.y + 18.5, akzent);
+  if (hoverTisch === t) { R(t.x - 3, t.y - 25, t.w + 6, .5, "#ffd43b"); R(t.x - 3, t.y + 18, t.w + 6, .5, "#ffd43b"); R(t.x - 3, t.y - 25, .5, 43, "#ffd43b"); R(t.x + t.w + 2.5, t.y - 25, .5, 43, "#ffd43b"); }
+  // Schild über dem Platz
+  const titel = pia ? S.canvas.studio : S.canvas.hr_office, tw = txtW(titel, .5);
+  R(t.cx - .5, t.y - 27, 1, 3, "#868e96"); R(t.cx - tw / 2 - 2, t.y - 24, tw + 4, 5, akzent); R(t.cx - tw / 2 - 2, t.y - 24, tw + 4, .5, "rgba(255,255,255,.5)");
+  txt(titel, t.cx - tw / 2, t.y - 23, "#fff", .5);
+  // Chefsessel
+  R(t.cx - 7, t.y - 15, 14, 13, pia ? "#c2255c" : "#5c3a1e"); R(t.cx - 7, t.y - 15, 14, 1, "rgba(255,255,255,.3)"); R(t.cx - 8, t.y - 9, 1, 6, pia ? "#a61e4d" : "#3a2210"); R(t.cx + 7, t.y - 9, 1, 6, pia ? "#a61e4d" : "#3a2210");
+  if (pia) for (let i = 0; i < 3; i++) P(t.cx - 4 + i * 4, t.y - 13, ["#ffd43b", "#74c0fc", "#69db7c"][i]);
+  if (sitzt) m.zeichne();
+  if (pia) {   // weißer Designertisch mit Regenbogenkante, großer Bildschirm, Lampe, Farbpalette
+    R(t.x, t.y, t.w, 3, "#f8f9fa"); R(t.x, t.y + 3, t.w, 8, "#e9ecef"); R(t.x, t.y + 3, t.w, .5, "#ffffff");
+    ["#e03131", "#f08c00", "#fab005", "#40c057", "#1c7ed6", "#9c36b5"].forEach((c, i) => R(t.x + i * t.w / 6, t.y + 10.5, t.w / 6, 1, c));
+    R(t.x + 3, t.y + 11, 1.5, 5, "#ced4da"); R(t.x + t.w - 4.5, t.y + 11, 1.5, 5, "#ced4da");
+    R(t.x + 1, t.y - 12, 20, 11, "#212529"); const h = Math.floor(T * 40) % 360;
+    for (let i = 0; i < 4; i++) R(t.x + 2 + i * 4.5, t.y - 11, 4.5, 9, `hsl(${(h + i * 50) % 360},70%,60%)`);
+    R(t.x + 9, t.y - 1, 4, 1, "#212529");
+    R(t.x + t.w - 6, t.y - 9, 1, 9, "#495057"); R(t.x + t.w - 9, t.y - 10, 6, 2, "#ffd43b"); R(t.x + t.w - 8, t.y - 8, 4, 1, "rgba(255,224,102,.5)");
+    R(t.x + 22, t.y - 2, 5, 2, "#f1e3c8"); ["#e03131", "#1c7ed6", "#40c057"].forEach((c, i) => P(t.x + 22.5 + i * 1.5, t.y - 1.5, c));
+  } else {     // dunkler Holz-Chefschreibtisch mit Goldkante, Akten, Klingel, Aktenschrank
+    R(t.x, t.y, t.w, 3, "#8a5a34"); R(t.x, t.y, t.w, .5, "#c48d55"); R(t.x, t.y + 3, t.w, 8, "#5a3519"); R(t.x, t.y + 10.5, t.w, .5, "#e8b04a");
+    R(t.x + 2, t.y + 5, 7, 4, "#4a2c17"); R(t.x + t.w - 9, t.y + 5, 7, 4, "#4a2c17"); P(t.x + 5, t.y + 7, "#e8b04a"); P(t.x + t.w - 6, t.y + 7, "#e8b04a");
+    R(t.x + 2, t.y + 11, 2, 5, "#3a2210"); R(t.x + t.w - 4, t.y + 11, 2, 5, "#3a2210");
+    R(t.x + 2, t.y - 9, 11, 8, "#2b2b33"); R(t.x + 3, t.y - 8, 9, 6, "#0ca678"); R(t.x + 4, t.y - 7, 5, .5, "#c3fae8"); R(t.x + 4, t.y - 5.5, 4, .5, "#c3fae8"); R(t.x + 6, t.y - 1, 3, 1, "#2b2b33");
+    ["#1971c2", "#f08c00", "#e64980"].forEach((c, i) => R(t.x + 16, t.y - 2 - i * 1.5, 7, 1.5, c));
+    R(t.x + 25, t.y - 2, 3, 2, "#e8b04a"); P(t.x + 26, t.y - 3, "#e8b04a");
+    R(t.x + t.w + 1, t.y - 8, 7, 24, "#868e96"); for (let i = 0; i < 3; i++) { R(t.x + t.w + 1.5, t.y - 7 + i * 8, 6, 7, "#adb5bd"); R(t.x + t.w + 3.5, t.y - 4 + i * 8, 2, .5, "#495057"); }
+  }
+  if (m) {   // goldenes Namensschild
+    const nw = txtW(m.L.name), bw = nw + 4, bx = t.cx - bw / 2;
+    R(bx, t.y + 4, bw, 6, pia ? "#fff0f6" : "#fff3bf"); U(bx, t.y + 4, bw, 6, "rgba(0,0,0,.35)"); txt(m.L.name, t.cx - nw / 2, t.y + 4.5, DUNKEL);
+  }
+}
 function zeichneTisch(t, m) {
+  if (t.spezial) return zeichneSondertisch(t, m);
   const ST = STILE[stil];
   if (hoverTisch === t) { R(t.x - 2, t.y - 14, t.w + 4, .5, "#ffd43b"); R(t.x - 2, t.y + 16, t.w + 4, .5, "#ffd43b"); R(t.x - 2, t.y - 14, .5, 30, "#ffd43b"); R(t.x + t.w + 1.5, t.y - 14, .5, 30, "#ffd43b"); }
   const sitzt = m && m.imSitz && !m.weg.length;
@@ -1037,11 +1082,15 @@ function zeichneTV() {
     const bx = 310 + Math.abs(((T * 20) % 44) - 22), by = 148 + Math.abs(((T * 13) % 22) - 11);
     R(311, 149 + Math.round(Math.sin(T * 3) * 3) + 3, 1, 4, "#fff"); R(332, 149 + Math.round(Math.cos(T * 2.5) * 3) + 3, 1, 4, "#fff");
     P(bx, by, "#ffd43b");
-  } else if (stil === "beisl") {   // Skirennen läuft immer
+  } else if ((tvKanal + ({ station: 1, beisl: 2 }[stil] || 0)) % 4 === 3) {   // Nachrichten-Laufband
+    R(310, 148, 24, 12, "#c92a2a"); R(310, 148, 24, 3, "#fff"); txt("NEWS", 311, 148.5, "#c92a2a", .5);
+    ctx.save(); ctx.beginPath(); ctx.rect(310 * K, 152 * K, 24 * K, 8 * K); ctx.clip();
+    const n = S.canvas.news, o = (T * 10) % (txtW(n, .5) + 24); txt(n, 334 - o, 154, "#fff", .5); ctx.restore();
+  } else if ((tvKanal + ({ station: 1, beisl: 2 }[stil] || 0)) % 4 === 2) {   // Skirennen
     R(310, 148, 24, 12, "#a5d8ff"); for (let i = 0; i < 12; i++) R(310 + i * 2, 152 + i * .7, 2, 8 - i * .7, "#f8f9fa");
     const sx = 312 + ((T * 6) % 20), sy = 152 + ((T * 6) % 20) * .35; R(sx, sy, 1, 2, "#e03131"); P(sx + 1, sy + 2, DUNKEL);
     txt("SKI", 326, 149, "#c92a2a", .5);
-  } else if (stil === "station") { for (let i = 0; i < 9; i++) P(311 + (i * 7) % 22, 149 + (i * 5) % 10, Math.sin(T * 2 + i) > 0 ? "#fff" : "#4dabf7"); txt(S.canvas.star_map, 311, 157, "#74c0fc", .5); }
+  } else if ((tvKanal + ({ station: 1, beisl: 2 }[stil] || 0)) % 4 === 1) { for (let i = 0; i < 9; i++) P(311 + (i * 7) % 22, 149 + (i * 5) % 10, Math.sin(T * 2 + i) > 0 ? "#fff" : "#4dabf7"); txt(S.canvas.star_map, 311, 157, "#74c0fc", .5); }
   else txt("ZZZ", 316, 152, "#3b5b7c");
 }
 function zeichneSofa() {
@@ -1077,7 +1126,7 @@ function schwebeX(phase) { const k = schwebeK(); return k ? k * Math.sin(T * .7 
 // höchstens ein Ereignis alle EVENT_PAUSE Sekunden (Standard 15 Minuten)
 const EVENT_PAUSE = (Number(EINST.event_minutes) || 15) * 60;
 let eventFrei = T + rnd(60, 150);
-function darfEvent() { if (Q.has("events")) return true; if (T < eventFrei) return false; eventFrei = T + EVENT_PAUSE; return true; }
+function darfEvent() { if (Q.has("events")) return true; if (erzwungen) { erzwungen = false; return true; } if (T < eventFrei) return false; eventFrei = T + EVENT_PAUSE; return true; }
 
 /* ---------- Stammgast im Beisl */
 const stammgast = new Figur(STAMMGAST_L); stammgast.x = 368; stammgast.y = 186; stammgast.naechster = T + rnd(15, 30);
@@ -1343,8 +1392,8 @@ async function ladeDaten(frisch = false, knopf = false) {
   }
   vorherFertig = new Map([...jetztFertig].map(([k, [f]]) => [k, f]));
   const projekte = d.projekte.slice(0, 20);
-  const sollAnzahl = projekte.length + 3;
-  if (tische.length !== sollAnzahl) { verteileTische(sollAnzahl); alle = []; }
+  const sollAnzahl = projekte.length + 1;   // Raster: Projekte + Clawdi, dazu kommen die zwei Sondertische
+  if (tische.length !== sollAnzahl + 2) { verteileTische(sollAnzahl); alle = []; }
   const neu = [];
   projekte.forEach((p, i) => {
     let m = alle.find(m => m.daten.name === p.name);
@@ -1424,25 +1473,28 @@ function zeigePanel(m) {
   const knoepfe = a => (a.links || []).map(l => l.art === "web"
     ? `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.name)}</a>`
     : `<button class="lk" data-ok="${esc(a.key)}" data-i="${l.i}">📁 ${esc(l.name)}</button>`).join("");
-  const liste = (arr, leer) => arr.length ? "<ul>" + arr.map(a => `<li><input type="checkbox" data-k="${esc(a.key)}" ${a.fertig ? "checked" : ""}>
+  const liste = (arr, leer, fuerClaude = false) => arr.length ? "<ul>" + arr.map(a => `<li><input type="checkbox" data-k="${esc(a.key)}" ${a.fertig ? "checked" : ""}>
     <span><span class="${a.fertig ? "fertig" : ""}">${m === clawdi && a.projekt ? "<b>" + esc(a.projekt) + ":</b> " : ""}${esc(a.text)}${a.spaet ? ' <span class="spaet">' + S.panel.overdue + '</span>' : ""}</span>
     ${a.links && a.links.length ? `<span class="lks">${knoepfe(a)}</span>` : ""}
-    ${a.fertig ? "" : autoHinweis(a)}
+    ${a.fertig ? "" : fuerClaude ? `<span class="lks"><button class="lk" data-antworte="${esc(a.key)}">${S.panel.reply}</button><button class="lk" data-kopiere="${esc(a.key)}">${S.panel.copy}</button></span>
+      <form class="antwortClaude" data-k="${esc(a.key)}" data-projekt="${esc(a.projekt)}" data-todo="${esc(a.text)}" style="display:none"><input type="text" placeholder="${esc(S.panel.reply_ph)}" required><button class="px">${S.panel.send}</button></form>` : autoHinweis(a)}
     ${a.frage && !a.fertig ? `<form class="antwort" data-k="${esc(a.key)}" data-frage="${esc(a.text)}"><input type="text" placeholder="${esc(S.panel.answer_ph)}" required><button class="px">${S.panel.answer}</button></form>` : ""}
     </span></li>`).join("") + "</ul>" : `<p class="leer">${leer}</p>`;
   let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
     <div class="zeile">${S.panel.department}: <b>${esc(m === clawdi ? S.panel.claude_todos : d.name)}</b> · ${S.panel.birthday}: ${gbText(L)}${m.geburtstag ? " 🎂 " + S.panel.today : ""}</div>
     ${d.status ? `<div class="zeile">${esc(d.status)}</div>` : ""}`;
-  if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none)) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
+  if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
   else if (d.rolle === "hr") {
-    html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none)) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
+    html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
     const fest = x => x === clawdi || x === designer || x === personal;
     html += `<h3>${S.panel.hr_team}</h3><ul>` + alle.filter(x => !x.gekuendigt).map(x => `<li><span style="flex:1">${esc(x.L.name)} <span class="leer">(${esc(ARTNAME[x.L.art] || "")}) · ${esc(x === clawdi ? S.panel.claude_todos : x.daten.name)} · ${S.panel.birthday} ${gbText(x.L)}</span></span>${fest(x) ? "" : `<button class="lk" data-feuern="${esc(x.daten.name)}">${S.panel.fire}</button>`}</li>`).join("") + "</ul>";
     const alt = (aktuelleDaten && aktuelleDaten.archiv) || [];
     html += `<h3>${S.panel.former}</h3>` + (alt.length ? "<ul>" + alt.map(a => `<li><span style="flex:1">${esc(a.name)}</span><button class="lk" data-zurueck="${esc(a.name)}">${S.panel.rehire}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(S.panel.former_none)}</p>`);
   }
   else html += `<h3>${S.panel.for_you}</h3>` + liste(d.aufgaben || [], esc(tf(S.panel.nothing, { name: L.name })));
-  if (m === clawdi && aktuelleDaten) html += `<h3>${S.panel.for_claude}</h3>` + liste(aktuelleDaten.claude, esc(S.panel.claude_none)) +
+  if (m !== clawdi && !d.rolle && aktuelleDaten) { const eig = aktuelleDaten.claude.filter(a => a.projekt === d.name && !a.fertig);
+    if (eig.length) html += `<h3>${S.panel.claude_for_project}</h3>` + liste(eig, "", true); }
+  if (m === clawdi && aktuelleDaten) html += `<h3>${S.panel.for_claude}</h3>` + liste(aktuelleDaten.claude, esc(S.panel.claude_none), true) +
     (aktuelleDaten.claude.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.claude_hint)}</p>` : "");
   if ((d.jobs || []).length) html += `<h3>${S.panel.runs}</h3><ul>` + d.jobs.map(j => `<li><span class="punkt" style="background:${{ gruen: "#2f9e44", rot: "#e03131", gelb: "#fab005", grau: "#adb5bd" }[j.status]}"></span><span>${esc(j.name)}<br><span class="leer">${esc(j.info)}${j.naechst ? " · " + S.panel.next_time + " " + esc(j.naechst) : ""}</span></span></li>`).join("") + "</ul>";
   if (!d.rolle && m !== clawdi) {
@@ -1480,6 +1532,20 @@ function zeigePanel(m) {
   document.getElementById("panel").style.display = "flex";
   document.getElementById("zu").onclick = schliessePanel;
   box.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => hake(cb, m));
+  // auf ein Claude-ToDo antworten (wird ein neues Claude-ToDo beim selben Projekt) oder es kopieren
+  const claudeAufgabe = k => (aktuelleDaten?.claude || []).find(a => a.key === k);
+  box.querySelectorAll("button[data-antworte]").forEach(b => b.onclick = () => {
+    const fo = box.querySelector(`form.antwortClaude[data-k="${CSS.escape(b.dataset.antworte)}"]`); fo.style.display = fo.style.display === "none" ? "flex" : "none"; fo.querySelector("input").focus();
+  });
+  box.querySelectorAll("form.antwortClaude").forEach(fo => fo.onsubmit = async ev => {
+    ev.preventDefault(); const t = fo.querySelector("input").value.trim(); if (!t) return;
+    if (await anClaude(m, tf(S.panel.prefix_reply, { todo: fo.dataset.todo, text: t }), fo.dataset.projekt)) { fo.querySelector("input").value = ""; fo.style.display = "none"; }
+  });
+  box.querySelectorAll("button[data-kopiere]").forEach(b => b.onclick = async () => {
+    const a = claudeAufgabe(b.dataset.kopiere); if (!a) return;
+    const antworten = (aktuelleDaten.claude || []).filter(x => x.text.includes(`"${a.text}"`)).map(x => "- " + x.text).join("\n");
+    try { await navigator.clipboard.writeText(`${a.projekt}: ${a.text}${antworten ? "\n" + antworten : ""}`); meldung(S.msg.copied, null); } catch (e) { alert(a.projekt + ": " + a.text); }
+  });
   // Automatisieren lassen: wird ein Claude-ToDo
   box.querySelectorAll("button[data-auto]").forEach(b => b.onclick = () => anClaude(m, tf(b.dataset.sicher ? S.panel.prefix_automate : S.panel.prefix_auto_q, { text: b.dataset.auto })));
   // regelmäßige Aufgabe entfernen
@@ -1545,8 +1611,8 @@ function panelInEingabe() {
   const box = document.getElementById("panelBox");
   return [...box.querySelectorAll("input[type=text]")].some(i => i.value) || box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
 }
-async function anClaude(m, text) {
-  const projekt = m === clawdi ? "General" : m.daten.ziel || m.daten.name;
+async function anClaude(m, text, projektVorgabe = "") {
+  const projekt = projektVorgabe || (m === clawdi ? "General" : m.daten.ziel || m.daten.name);
   const body = new URLSearchParams({ wann: "heute", projekt, text, wer: "claude", antwort: "kurz" }).toString();
   const r = await fetch("/neu", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }).catch(() => null);
   if (!r || !r.ok) { alert(S.msg.save_failed); return false; }
@@ -1589,6 +1655,19 @@ const stilWahl = document.getElementById("stilWahl"), sprachWahl = document.getE
 document.getElementById("titel").textContent = S.ui.title;
 document.getElementById("neuKnopf").textContent = S.ui.reload; document.getElementById("neuKnopf").title = S.ui.reload_tip;
 document.getElementById("uebersichtLink").textContent = S.ui.overview;
+const neustartKnopf = document.getElementById("neustartKnopf");
+neustartKnopf.textContent = S.ui.restart; neustartKnopf.title = S.ui.restart_tip;
+neustartKnopf.onclick = async () => {
+  neustartKnopf.textContent = S.ui.restarting; neustartKnopf.disabled = true;
+  await fetch("/neustart", { method: "POST" }).catch(() => null);
+  const warte = async (n) => {
+    const ok = await fetch("/ping", { cache: "no-store" }).then(r => r.ok).catch(() => false);
+    if (ok && n < 40) return location.reload();
+    if (n > 40) { neustartKnopf.textContent = S.ui.restart; neustartKnopf.disabled = false; return alert(S.msg.restart_failed); }
+    setTimeout(() => warte(n + 1), 1000);
+  };
+  setTimeout(() => warte(0), 2500);
+};
 stilWahl.title = S.ui.office_tip; tonKnopf.title = S.ui.sound_tip; sprachWahl.title = S.ui.language_tip;
 stilWahl.innerHTML = Object.keys(STILE).map(k => `<option value="${k}">${esc(S.ui.office)}: ${esc(STILE[k].name.toUpperCase())}</option>`).join("");
 // Sprach-Auswahl nur, wenn es mehr als eine Sprache gibt
@@ -1614,17 +1693,71 @@ function treffer(e) {
   if (stil === "beisl" && Math.abs(x - stammgast.x) < 7 && y > stammgast.y - 22 && y < stammgast.y + 2) return stammgast;
   if (best) return best;
   // Tisch, PC oder Namensschild angeklickt: gehört zum Mitarbeiter dieses Tisches, egal wo er gerade ist
-  for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - 14 && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
+  for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - (t.spezial ? 25 : 14) && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
+  const h = hotspotBei(x, y); if (h) return { hotspot: h };
   return null;
 }
+/* ---------- Klickbare Möbel: jede Ecke reagiert */
+let tvKanal = 0, erzwungen = false;
+function freierHelfer() { return pick(alle.filter(m => m.frei && m.kannPause && !m.gekuendigt)); }
+function schickeLos(was) {
+  const m = freierHelfer(); if (!m) { const x = pick(alle); if (x) x.sag(S.say.busy, 2); return; }
+  if (was === "kaffee") { const o = freierOrt(ORTE.kaffee, m); if (o) return m.aktiv("drink", o, rnd(4, 8), pick(stil === "beisl" ? KAFFEE_BEISL : KAFFEE)); }
+  if (was === "sofa") { const o = freierOrt(ORTE.sofa, m); if (o) return m.aktiv("play", o, rnd(10, 18), pick(ZOCKEN)); }
+  m.sag(S.say.busy, 2);
+}
+function wort(text, x, y, c = "#fff") { teilchen(x, y, { text, vy: -9, life: 1.6, c }); }
+function hotspots() {
+  const L = [], h = S.canvas.hot, add = (x, y, w, hh, name, f) => L.push({ x, y, w, h: hh, name, f });
+  add(4, 20, 18, 36, h.door, () => { erzwungen = true; if (Math.random() < .5) termine.chef = 0; else termine.pizza = 0; ton([[392, .08], [392, .08]]); wort(S.canvas.knock, 13, 30); });
+  for (const f of FENSTER) add(f.x, f.y, f.w, f.h, h.window, () => { for (let i = 0; i < 6 && himmel.length < 3; i++) { const n = himmel.length; neuerFensterGast(); if (himmel.length > n) break; } });
+  add(240, 12, 26, 11, h.clock, () => { ton([[1200, .03], [900, .03]]); wort(S.canvas.ticktock, 253, 12, "#ff6b6b"); });
+  add(256, 44, 18, 20, h.printer, () => {
+    if (drucker.klemmt) return wort("!!!", 265, 44, "#ff6b6b");
+    if (Math.random() < .3) { drucker.klemmt = true; drucker.seit = T; wort(S.canvas.jam, 265, 44, "#ff6b6b"); }
+    else { for (let i = 0; i < 4; i++) teilchen(265, 60, { vx: rnd(-12, 12), vy: rnd(-25, -10), g: 40, life: 1.4, c: "#f8f9fa", s: 2 }); wort("BRRRT", 265, 44); ton([[140, .2]]); }
+  });
+  add(282, 28, 36, 34, stil === "beisl" ? h.tap : h.coffee, () => { for (let i = 0; i < 5; i++) teilchen(295, 38, { vy: -8, vx: rnd(-3, 3), life: 1.2, c: stil === "beisl" ? "#f5b82e" : "#e9ecef" }); schickeLos("kaffee"); });
+  add(322, 26, 16, 36, stil === "beisl" ? h.shelf : h.water, () => {
+    if (stil === "beisl") { stammgast.sag(S.say.prost[0], 2); ton(TON_MUENZE); }
+    else { for (let i = 0; i < 6; i++) teilchen(330 + rnd(-2, 2), 40, { vy: -rnd(4, 9), life: 1, c: "#d0ebff" }); wort(S.canvas.glug, 330, 26, "#74c0fc"); }
+  });
+  add(342, 34, 13, 24, h.plant, () => { for (let i = 0; i < 3; i++) herz(348 + rnd(-3, 3), 36); wort(S.canvas.oxygen, 348, 30, "#69db7c"); });
+  add(358, 24, 22, 34, h.device[stil], () => {
+    if (stil === "neon") { wort(S.canvas.highscore, 369, 24, "#ffd43b"); ton([[660, .06], [880, .06], [1320, .12]]); }
+    else if (stil === "station") { wort("BEEP BOOP", 369, 24, "#74c0fc"); ton([[1500, .04], [1000, .04], [1500, .04]]); }
+    else { for (let i = 0; i < 4; i++) teilchen(369 + rnd(-5, 5), 30, { text: "♪", vy: -8, vx: rnd(-4, 4), life: 1.6, c: "#ffd43b" }); ton([[523, .1], [659, .1], [784, .15]]); }
+  });
+  add(304, 144, 36, 26, h.tv, () => { tvKanal++; ton([[300, .03]]); });
+  add(304, 108, 30, 16, h.table, () => { erzwungen = true; termine.pizza = 0; wort(stil === "beisl" ? S.canvas.order_schnitzel : S.canvas.order_pizza, 319, 106, "#ffd43b"); });
+  add(294, 188, 60, 18, h.sofa, () => schickeLos("sofa"));
+  add(360, 195, 18, 9, h.basket, () => { katze.ziel = { x: 369, y: 199, dann: () => { katze.zustand = "schlaf"; katze.bis = T + 25; } }; });
+  if (FEST.advent || FEST.weihnachten) add(360, 68, 25, 38, h.tree, () => { konfetti(372, 80, 20); ton(TON_JUBEL); });
+  add(354, 118, 30, 70, h.chill[stil], () => {
+    if (stil === "station") for (let i = 0; i < 10; i++) teilchen(360 + rnd(0, 18), 176, { vy: -rnd(10, 20), life: 2, c: "#d0ebff" });
+    else if (stil === "loft") { teilchen(366, 150, { vy: -5, vx: 6, g: 80, life: 1.2, c: "#c92a2a", s: 2 }); wort(S.canvas.oops, 366, 140, "#fff"); }
+    else if (stil === "neon") { for (let i = 0; i < 6; i++) teilchen(361, 150, { vy: -rnd(4, 10), vx: rnd(-3, 3), life: 1.5, c: pick(["#ff8fd8", "#5ef1ff", "#ffe066"]), s: 2 }); }
+    else { rauch(369, 160, 6); stammgast.sag(S.say.regular[5], 3); }
+  });
+  if (stil === "beisl") add(161, 16, 12, 12, h.dart, () => { spezial.dartBis = T + 15; spezial.dartX = Math.round(rnd(-3, 3)); spezial.dartY = Math.round(rnd(-3, 3)); const m = pick(alle); if (m) m.sag(!spezial.dartX && !spezial.dartY ? S.say.bullseye : pick(S.say.darts), 2); });
+  if (stil === "neon") add(326, 8, 44, 12, h.disco, () => starteSpezial("disco"));
+  if (stil === "station") add(30, 45, 202, 9, h.gravity, () => starteSpezial("schwebe"));
+  if (stil === "beisl") add(30, 45, 202, 9, h.round, () => starteSpezial("lokalrunde"));
+  if (stil === "loft") add(0, 0, W, 7, h.lights, () => starteSpezial("strom"));
+  return L;
+}
+function hotspotBei(x, y) { return hotspots().find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null; }
 let hoverTisch = null;
 cv.addEventListener("mousemove", e => {
   const m = treffer(e); cv.style.cursor = m ? "pointer" : "default";
   hoverTisch = m instanceof Mitarbeiter ? m.tisch : null;
+  const titel = m && m.hotspot ? m.hotspot.name : m instanceof Mitarbeiter ? m.L.name : "";
+  if (cv.title !== titel) cv.title = titel;
 });
 cv.addEventListener("mouseleave", () => { hoverTisch = null; });
 cv.addEventListener("click", e => {
   const m = treffer(e); if (!m) return;
+  if (m.hotspot) { audio(); m.hotspot.f(); return; }
   if (m instanceof Mitarbeiter) return zeigePanel(m);
   if (m === katze) { teilchen(m.x, m.y - 12, { text: S.canvas.meow, vy: -8, life: 1.5, c: "#fff" }); return; }
   if (m === hund) { for (let i = 0; i < 3; i++) herz(m.x + rnd(-3, 3), m.y - 10); return; }
@@ -1671,7 +1804,7 @@ function uhrLeiste() {
   document.getElementById("uhr").textContent = `${S.ui.weekdays_short[HEUTE.getDay()]} ${HEUTE.getDate()}.${HEUTE.getMonth() + 1}. ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
 }
 baueHintergrund(); knoepfe(); groesse(); uhrLeiste();
-verteileTische(14);
+verteileTische(11);
 ladeDaten();
 setInterval(() => ladeDaten(), 15000); setInterval(uhrLeiste, 15000);
 document.getElementById("neuKnopf").onclick = () => ladeDaten(true, true);

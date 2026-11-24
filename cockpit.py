@@ -983,6 +983,10 @@ class Anfrage(BaseHTTPRequestHandler):
             if daten.get("antwort") == "kurz":
                 return self._antwort(200, "ok")
             return self._antwort(303, "", ziel="/uebersicht")
+        if self.path == "/neustart":
+            self._antwort(200, "ok")
+            threading.Thread(target=neustart, daemon=True).start()
+            return None
         if self.path == "/entfernen" and daten.get("zeile"):
             if not entferne_aufgabe(int(daten["zeile"]), daten.get("text", "")):
                 return self._antwort(409, "changed")
@@ -1031,10 +1035,25 @@ def setze_einstellung(teil: str, key: str, wert: str) -> None:
         EINSTELLUNGEN.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
 
 
+def neustart() -> None:
+    """Startet das Programm neu (Knopf RESTART im Büro): neue Kopie starten, diese beenden."""
+    time.sleep(.5)
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([sys.executable, str(HIER / "cockpit.py"), "server", "--warte"], cwd=str(HIER),
+                     creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os._exit(0)
+
+
 def server() -> None:
-    try:
-        httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Anfrage)
-    except OSError:
+    httpd = None
+    for _ in range(30 if "--warte" in sys.argv else 1):   # nach einem Neustart kurz warten, bis der Port frei ist
+        try:
+            httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Anfrage)
+            break
+        except OSError:
+            time.sleep(.5)
+    if httpd is None:
         print(f"Already running: {ADRESSE}")
         return
     print(f"Pixel Office running: {ADRESSE}")
