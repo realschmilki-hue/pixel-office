@@ -477,7 +477,14 @@
     ],
     "fired_hr": "ALL THE BEST, {name}!",
     "rehired": "I'M BACK!",
-    "busy": "LATER, I'M BUSY!"
+    "busy": "LATER, I'M BUSY!",
+    "on_it": "ON IT! BEEP.",
+    "working": [
+      "COMPUTING...",
+      "WORKING ON IT",
+      "ALMOST THERE...",
+      "BEEP BOOP, BUSY"
+    ]
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -509,7 +516,11 @@
     "task_maybe_auto": "<b>{name}</b> thinks: this could probably be automated. Click {name} and ask Claude.",
     "remove_failed": "Could not remove the task (the task file changed). Reload and try again.",
     "copied": "Copied. Paste it into a Claude session.",
-    "restart_failed": "The program did not come back. Start it with start.cmd."
+    "restart_failed": "The program did not come back. Start it with start.cmd.",
+    "run_started": "<b>Clawdi</b> starts Claude for: {todo}",
+    "run_done": "<b>Claude is done</b> ({project}): {text}",
+    "run_failed": "<b>Claude ran into a problem</b> ({project}): {text}",
+    "open_failed": "The session could not be opened."
   },
   "panel": {
     "department": "Department",
@@ -619,7 +630,20 @@
     "copy": "COPY",
     "reply_ph": "Your reply for Claude",
     "claude_for_project": "Claude todos for this project",
-    "prefix_reply": "Reply to \"{todo}\" (from you): {text}"
+    "prefix_reply": "Reply to \"{todo}\" (from you): {text}",
+    "runs_claude": "Claude runs",
+    "run_state": {
+      "start": "starting",
+      "suche": "looking for a matching session",
+      "laeuft": "working on it",
+      "fertig": "done",
+      "fehler": "problem"
+    },
+    "merged": "Added to the existing session: {title}",
+    "new_session": "New session",
+    "open_session": "OPEN SESSION",
+    "reply_starts": "Your reply starts Claude right away. If the task fits an existing session, it is added there.",
+    "runs_none": "No runs yet. Reply to a Claude todo to start one."
   },
   "server": {
     "title": "Pixel Office: overview",

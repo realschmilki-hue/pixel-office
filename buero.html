@@ -768,6 +768,12 @@ class Mitarbeiter extends Figur {
   hutJetzt() { return this.geburtstag ? "party" : festHut(); }
   zeichne() {
     if (this.fort) return;
+    if (this === clawdi && clawdiArbeitet) {   // Zahnrad über dem Kopf
+      const gx = this.x, gy = this.y - 30 + schwebeY(this.phase), a = T * 4;
+      R(gx - 2, gy - 2, 4, 4, "#ffd43b"); R(gx - 1, gy - 1, 2, 2, "#d97757");
+      for (let i = 0; i < 4; i++) { const w = a + i * Math.PI / 2; P(gx + Math.round(Math.cos(w) * 3), gy + Math.round(Math.sin(w) * 3), "#ffd43b"); }
+      if (Math.random() < .004) this.sag(pick(S.say.working), 2);
+    }
     const p = this.pose();
     figur(this.L, this.x, this.y, { pose: p, zurueck: p === "play", phase: this.phase, hut: this.hutJetzt() });
     if (this.gekuendigt) { R(this.x - 5, this.y - 12, 10, 6, "#c0823a"); R(this.x - 5, this.y - 12, 10, 1, "#d9a066"); R(this.x - 3, this.y - 14, 2, 2, "#40c057"); R(this.x + 1, this.y - 14, 3, 2, "#f8f9fa"); }
@@ -1366,7 +1372,9 @@ function zeichneSpezialLicht() {
 
 /* ================================================================ Daten, Aufgaben */
 let gesehen = new Set(JSON.parse(lies("gesehen-" + HEUTE.toDateString(), "[]")));
-let vorherFertig = null;            // key -> fertig, um Änderungen von außen (Claude-App) zu erkennen
+let vorherFertig = null;
+const laufStand = new Map();   // Lauf-Nummer -> letzter Stand
+let clawdiArbeitet = false;            // key -> fertig, um Änderungen von außen (Claude-App) zu erkennen
 const selbstGehakt = new Set();     // hier im Büro abgehakt, dafür keine extra Meldung
 let laedt = false;
 async function ladeDaten(frisch = false, knopf = false) {
@@ -1391,6 +1399,15 @@ async function ladeDaten(frisch = false, knopf = false) {
     for (const [k] of vorherFertig) if (!jetztFertig.has(k) && !selbstGehakt.has(k)) vonAussen.push(null);
   }
   vorherFertig = new Map([...jetztFertig].map(([k, [f]]) => [k, f]));
+  for (const l of d.laeufe || []) {
+    const alt = laufStand.get(l.id);
+    if (alt && alt !== l.status && ["fertig", "fehler"].includes(l.status)) {
+      meldung(tf(l.status === "fertig" ? S.msg.run_done : S.msg.run_failed, { project: esc(l.projekt), text: esc(l.ergebnis.slice(0, 220)) }), clawdi);
+      if (l.status === "fertig") { ton(TON_JUBEL); if (clawdi) { konfetti(clawdi.x, clawdi.y - 20, 30); clawdi.sag(S.say.done_yay, 2.5); } }
+    }
+    laufStand.set(l.id, l.status);
+  }
+  clawdiArbeitet = (d.laeufe || []).some(l => ["start", "suche", "laeuft"].includes(l.status));
   const projekte = d.projekte.slice(0, 20);
   const sollAnzahl = projekte.length + 1;   // Raster: Projekte + Clawdi, dazu kommen die zwei Sondertische
   if (tische.length !== sollAnzahl + 2) { verteileTische(sollAnzahl); alle = []; }
@@ -1477,7 +1494,7 @@ function zeigePanel(m) {
     <span><span class="${a.fertig ? "fertig" : ""}">${m === clawdi && a.projekt ? "<b>" + esc(a.projekt) + ":</b> " : ""}${esc(a.text)}${a.spaet ? ' <span class="spaet">' + S.panel.overdue + '</span>' : ""}</span>
     ${a.links && a.links.length ? `<span class="lks">${knoepfe(a)}</span>` : ""}
     ${a.fertig ? "" : fuerClaude ? `<span class="lks"><button class="lk" data-antworte="${esc(a.key)}">${S.panel.reply}</button><button class="lk" data-kopiere="${esc(a.key)}">${S.panel.copy}</button></span>
-      <form class="antwortClaude" data-k="${esc(a.key)}" data-projekt="${esc(a.projekt)}" data-todo="${esc(a.text)}" style="display:none"><input type="text" placeholder="${esc(S.panel.reply_ph)}" required><button class="px">${S.panel.send}</button></form>` : autoHinweis(a)}
+      <form class="antwortClaude" data-k="${esc(a.key)}" data-projekt="${esc(a.projekt)}" data-todo="${esc(a.text)}" style="display:none"><input type="text" placeholder="${esc(S.panel.reply_ph)}" required><button class="px">${S.panel.send}</button><span class="leer" style="flex-basis:100%">${esc(S.panel.reply_starts)}</span></form>` : autoHinweis(a)}
     ${a.frage && !a.fertig ? `<form class="antwort" data-k="${esc(a.key)}" data-frage="${esc(a.text)}"><input type="text" placeholder="${esc(S.panel.answer_ph)}" required><button class="px">${S.panel.answer}</button></form>` : ""}
     </span></li>`).join("") + "</ul>" : `<p class="leer">${leer}</p>`;
   let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
@@ -1494,6 +1511,14 @@ function zeigePanel(m) {
   else html += `<h3>${S.panel.for_you}</h3>` + liste(d.aufgaben || [], esc(tf(S.panel.nothing, { name: L.name })));
   if (m !== clawdi && !d.rolle && aktuelleDaten) { const eig = aktuelleDaten.claude.filter(a => a.projekt === d.name && !a.fertig);
     if (eig.length) html += `<h3>${S.panel.claude_for_project}</h3>` + liste(eig, "", true); }
+  if (m === clawdi && aktuelleDaten) {
+    const lf = aktuelleDaten.laeufe || [];
+    html += `<h3>${S.panel.runs_claude}</h3>` + (lf.length ? "<ul>" + lf.map(l => `<li><span class="punkt" style="background:${{ fertig: "#2f9e44", fehler: "#e03131" }[l.status] || "#fab005"}"></span><span style="flex:1">
+      <b>${esc(l.projekt)}:</b> ${esc(l.todo)}<br><span class="leer">${esc(S.panel.run_state[l.status] || l.status)} · ${esc(l.zusammengefuegt ? tf(S.panel.merged, { title: l.titel_alt }) : S.panel.new_session)}${l.grund ? " · " + esc(l.grund) : ""}</span>
+      ${l.ergebnis && ["fertig", "fehler"].includes(l.status) ? `<br>${esc(l.ergebnis)}` : ""}
+      ${l.sitzung ? `<span class="lks"><button class="lk" data-sitzung="${esc(l.id)}">${S.panel.open_session}</button></span>` : ""}</span></li>`).join("") + "</ul>"
+      : `<p class="leer">${esc(S.panel.runs_none)}</p>`);
+  }
   if (m === clawdi && aktuelleDaten) html += `<h3>${S.panel.for_claude}</h3>` + liste(aktuelleDaten.claude, esc(S.panel.claude_none), true) +
     (aktuelleDaten.claude.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.claude_hint)}</p>` : "");
   if ((d.jobs || []).length) html += `<h3>${S.panel.runs}</h3><ul>` + d.jobs.map(j => `<li><span class="punkt" style="background:${{ gruen: "#2f9e44", rot: "#e03131", gelb: "#fab005", grau: "#adb5bd" }[j.status]}"></span><span>${esc(j.name)}<br><span class="leer">${esc(j.info)}${j.naechst ? " · " + S.panel.next_time + " " + esc(j.naechst) : ""}</span></span></li>`).join("") + "</ul>";
@@ -1539,12 +1564,21 @@ function zeigePanel(m) {
   });
   box.querySelectorAll("form.antwortClaude").forEach(fo => fo.onsubmit = async ev => {
     ev.preventDefault(); const t = fo.querySelector("input").value.trim(); if (!t) return;
-    if (await anClaude(m, tf(S.panel.prefix_reply, { todo: fo.dataset.todo, text: t }), fo.dataset.projekt)) { fo.querySelector("input").value = ""; fo.style.display = "none"; }
+    if (await anClaude(m, tf(S.panel.prefix_reply, { todo: fo.dataset.todo, text: t }), fo.dataset.projekt)) {
+      fo.querySelector("input").value = ""; fo.style.display = "none";
+      const r = await fetch("/claude-start", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ projekt: fo.dataset.projekt, todo: fo.dataset.todo, antwort: t }).toString() }).catch(() => null);
+      if (r && r.ok) { meldung(tf(S.msg.run_started, { todo: esc(fo.dataset.todo) }), clawdi); if (clawdi) clawdi.sag(S.say.on_it, 2.5); setTimeout(() => ladeDaten(), 1500); }
+    }
   });
   box.querySelectorAll("button[data-kopiere]").forEach(b => b.onclick = async () => {
     const a = claudeAufgabe(b.dataset.kopiere); if (!a) return;
     const antworten = (aktuelleDaten.claude || []).filter(x => x.text.includes(`"${a.text}"`)).map(x => "- " + x.text).join("\n");
     try { await navigator.clipboard.writeText(`${a.projekt}: ${a.text}${antworten ? "\n" + antworten : ""}`); meldung(S.msg.copied, null); } catch (e) { alert(a.projekt + ": " + a.text); }
+  });
+  box.querySelectorAll("button[data-sitzung]").forEach(b => b.onclick = async () => {
+    const r = await fetch("/sitzung-oeffnen", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "lauf=" + encodeURIComponent(b.dataset.sitzung) }).catch(() => null);
+    if (!r || !r.ok) alert(S.msg.open_failed);
   });
   // Automatisieren lassen: wird ein Claude-ToDo
   box.querySelectorAll("button[data-auto]").forEach(b => b.onclick = () => anClaude(m, tf(b.dataset.sicher ? S.panel.prefix_automate : S.panel.prefix_auto_q, { text: b.dataset.auto })));

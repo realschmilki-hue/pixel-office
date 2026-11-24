@@ -8,3 +8,5 @@ fehler.log
 buero-icon.png
 *.tmp
 __pycache__/
+laeufe/
+reddit/

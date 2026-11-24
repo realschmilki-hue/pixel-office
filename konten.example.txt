@@ -3,6 +3,7 @@
 # Status: free text. "paused" = team member sleeps, "coming soon" = waits at the desk
 # Note: anything you want to remember
 # Jobs: keywords (comma separated) that link scheduled jobs to this project
+# Folder: the project's folder on your PC (Claude works there when you reply to a Claude to-do)
 
 [My Blog]
 Mail = blog@example.com

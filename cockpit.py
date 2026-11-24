@@ -400,6 +400,69 @@ def feuern(projekt: str, an: bool = True) -> str | None:
     return None
 
 
+LAEUFE = HIER / "laeufe"
+
+
+def projekt_ordner(projekt: str) -> str:
+    """Ordner eines Projekts (konten.txt: Ordner = ... oder Folder = ...), sonst der Benutzerordner."""
+    k = lies_konten([]).get(projekt, {})
+    o = (k.get("ordner") or k.get("folder") or "").strip()
+    return o if o and Path(o).exists() else str(Path.home())
+
+
+def starte_claude(projekt: str, todo: str, antwort: str) -> str:
+    """Startet claude_starter.py als eigenen Prozess. Gibt die Lauf-Nummer zurück."""
+    LAEUFE.mkdir(exist_ok=True)
+    for d in LAEUFE.glob("*.json"):   # derselbe Auftrag läuft schon
+        try:
+            l = json.loads(d.read_text(encoding="utf-8"))
+            if l.get("todo") == todo and l.get("antwort") == antwort and l.get("status") in ("start", "suche", "laeuft"):
+                return l["id"]
+        except (OSError, ValueError):
+            continue
+    nr = datetime.now().strftime("%Y%m%d-%H%M%S")
+    lauf = {"id": nr, "projekt": projekt, "ordner": projekt_ordner(projekt), "todo": todo, "antwort": antwort,
+            "status": "start", "start": datetime.now().isoformat(timespec="minutes")}
+    datei = LAEUFE / f"{nr}.json"
+    datei.write_text(json.dumps(lauf, ensure_ascii=False, indent=1), encoding="utf-8")
+    exe = sys.executable
+    if exe.lower().endswith("python.exe") and Path(exe[:-10] + "pythonw.exe").exists():
+        exe = exe[:-10] + "pythonw.exe"
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([exe, str(HIER / "claude_starter.py"), str(datei)], cwd=str(HIER), creationflags=flags,
+                     close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return nr
+
+
+def lies_laeufe(n: int = 8) -> list[dict]:
+    if not LAEUFE.exists():
+        return []
+    liste = []
+    for d in sorted(LAEUFE.glob("*.json"), reverse=True)[:n]:
+        try:
+            l = json.loads(d.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        liste.append({k: l.get(k, "") for k in ("id", "projekt", "todo", "status", "zusammengefuegt", "titel_alt",
+                                                 "grund", "sitzung", "ordner", "start", "ende")}
+                     | {"ergebnis": str(l.get("ergebnis", ""))[:800]})
+    return liste
+
+
+def oeffne_sitzung(nr: str) -> bool:
+    """Öffnet die Sitzung eines Laufs in einem eigenen Fenster (claude --resume)."""
+    d = LAEUFE / f"{re.sub(r'[^0-9-]', '', nr)}.json"
+    try:
+        l = json.loads(d.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not l.get("sitzung"):
+        return False
+    subprocess.Popen(["cmd", "/k", "claude", "--resume", l["sitzung"]], cwd=l.get("ordner") or str(Path.home()),
+                     creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    return True
+
+
 def sync_minipc() -> bool:
     """Schickt aufgaben.txt und erledigt.json an den Mini-PC (für die ntfy-Nachricht um 09:00)."""
     if not MINIPC_AN or not MINIPC:
@@ -518,7 +581,7 @@ def buero_daten(frisch: bool = False) -> dict:
             "regel": [regel(a) for a in aufgaben if "tage" in a and a["projekt"].lower() == p.lower()],
         })
     return {
-        "datum": str(heute), "uhr": jetzt.strftime("%H:%M"), "projekte": projekte, "archiv": archiv,
+        "datum": str(heute), "uhr": jetzt.strftime("%H:%M"), "projekte": projekte, "archiv": archiv, "laeufe": lies_laeufe(),
         "claude": [kurz(a) for a in heute_liste if a["wer"] == "claude"],
         "allgemein": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() not in namen],
         "probleme": [f"{j['name']}: {j['info']}" for j in jobs if j["status"] == "rot"],
@@ -983,6 +1046,11 @@ class Anfrage(BaseHTTPRequestHandler):
             if daten.get("antwort") == "kurz":
                 return self._antwort(200, "ok")
             return self._antwort(303, "", ziel="/uebersicht")
+        if self.path == "/claude-start" and daten.get("todo"):
+            nr = starte_claude(daten.get("projekt", ""), daten["todo"], daten.get("antwort", ""))
+            return self._antwort(200, nr)
+        if self.path == "/sitzung-oeffnen" and daten.get("lauf"):
+            return self._antwort(200 if oeffne_sitzung(daten["lauf"]) else 404, "ok")
         if self.path == "/neustart":
             self._antwort(200, "ok")
             threading.Thread(target=neustart, daemon=True).start()
