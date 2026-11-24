@@ -1,0 +1,29 @@
+# Your projects. One block per project, the name in [brackets].
+# Mail, User, Link: the account of this project (never put passwords here)
+# Status: free text. "paused" = team member sleeps, "coming soon" = waits at the desk
+# Note: anything you want to remember
+# Jobs: keywords (comma separated) that link scheduled jobs to this project
+
+[My Blog]
+Mail = blog@example.com
+User = myblog
+Link = https://example.com
+Status = running, new post every Monday
+Note = Images are in Documents\blog-images
+Jobs = blog
+
+[Newsletter]
+Mail = news@example.com
+User =
+Link = https://example.com/newsletter
+Status = coming soon
+Note = First issue planned for next month
+Jobs = newsletter
+
+[Old Shop]
+Mail = shop@example.com
+User = oldshop
+Link = https://shop.example.com
+Status = paused
+Note = Decide whether to close it
+Jobs = shop

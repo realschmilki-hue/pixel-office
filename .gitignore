@@ -1,0 +1,10 @@
+# your own data, never upload
+konten.txt
+aufgaben.txt
+einstellungen.ini
+erledigt.json
+gemeldet.json
+fehler.log
+buero-icon.png
+*.tmp
+__pycache__/

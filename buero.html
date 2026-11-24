@@ -1,0 +1,1592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Office</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0d14;--papier:#fdf6e3;--tinte:#1b1a22;--rand:#1b1a22;--akzent:#e8b04a;--gruen:#2f9e44;--rot:#e03131;--grau:#868e96}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:#fff;
+  font-family:"Press Start 2P",ui-monospace,Consolas,monospace}
+#leiste{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;
+  background:#000c;z-index:5;font-size:10px}
+#leiste .titel{font-size:12px;margin-right:auto;white-space:nowrap}
+#leiste .uhr{color:#bbb;white-space:nowrap}
+#leiste select.px{appearance:none;-webkit-appearance:none;padding-right:20px;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);
+  background-position:calc(100% - 10px) 50%,calc(100% - 6px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+#leiste select.px option{background:#2a2838;color:#fff}
+.px{font:inherit;font-size:9px;background:#2a2838;color:#fff;border:2px solid #fff;padding:7px 8px;cursor:pointer;
+  box-shadow:3px 3px 0 #000;text-decoration:none;white-space:nowrap}
+.px:hover{background:#3d3a52}
+.px:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+#buehne{position:absolute;top:44px;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#banner{position:fixed;top:54px;left:50%;transform:translateX(-50%);background:var(--akzent);color:var(--tinte);
+  font-size:10px;padding:8px 12px;border:3px solid var(--rand);box-shadow:4px 4px 0 #000;z-index:4;display:none;
+  text-align:center;max-width:calc(100% - 32px)}
+#meldungen{position:fixed;right:12px;top:56px;display:flex;flex-direction:column;gap:8px;z-index:6;max-width:340px}
+.meldung{background:var(--papier);color:var(--tinte);border:3px solid var(--rand);box-shadow:4px 4px 0 #000;
+  padding:10px;font-size:9px;line-height:1.6;cursor:pointer;animation:rein .25s steps(4)}
+.meldung b{color:var(--rot)}
+@keyframes rein{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+#panel{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#panel .box{background:var(--papier);color:var(--tinte);border:4px solid var(--rand);box-shadow:6px 6px 0 #000;
+  width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:16px 18px;font-size:9px;line-height:1.8}
+#panel h2{font-size:13px;margin:0 0 4px}
+#panel h2 small{font-size:9px;color:#666;margin-left:6px}
+#panel h3{font-size:10px;margin:14px 0 6px;border-bottom:2px dashed #bbb;padding-bottom:4px}
+#panel .zeile{color:#555}
+#panel ul{list-style:none;margin:0;padding:0}
+#panel li{margin:6px 0;display:flex;gap:8px;align-items:flex-start}
+#panel input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--gruen);margin:0;cursor:pointer}
+#panel .fertig{text-decoration:line-through;color:#999}
+#panel .spaet{color:var(--rot)}
+#panel .punkt{width:10px;height:10px;flex:none;margin-top:3px;border:2px solid var(--rand)}
+#panel .zu{float:right}
+#panel .leer{color:#777}
+#panel .lks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#panel .lk{font:inherit;font-size:8px;background:#fff;color:var(--tinte);border:2px solid var(--rand);padding:4px 6px;
+  text-decoration:none;cursor:pointer;box-shadow:2px 2px 0 #000}
+#panel .lk:hover{background:#fff3bf}
+#panel form{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#panel form input[type=text]{flex:1;min-width:160px;font:inherit;font-size:9px;padding:6px;border:2px solid var(--rand);background:#fff}
+#panel form select{font:inherit;font-size:9px;border:2px solid var(--rand);background:#fff;padding:4px}
+#panel form .px{font-size:8px;padding:5px 7px}
+</style>
+</head>
+<body>
+<div id="leiste">
+  <span class="titel" id="titel"></span>
+  <span class="uhr" id="uhr"></span>
+  <button class="px" id="neuKnopf"></button>
+  <select class="px" id="stilWahl"></select>
+  <select class="px" id="sprachWahl"></select>
+  <button class="px" id="tonKnopf"></button>
+  <a class="px" href="/uebersicht" id="uebersichtLink"></a>
+</div>
+<div id="banner"></div>
+<div id="meldungen"></div>
+<div id="buehne"><canvas id="c" width="384" height="216"></canvas></div>
+<div id="panel"><div class="box" id="panelBox"></div></div>
+
+<script>
+"use strict";
+/* ================================================================ Sprache und Einstellungen
+   Alle Texte kommen aus sprachen/<sprache>.json. Der Server setzt sie hier ein. */
+const S = /*SPRACHE*/null;
+const EINST = /*EINSTELLUNGEN*/{ name: "PIXEL OFFICE", sprache: "en", sprachen: [] };
+const tf = (text, werte = {}) => String(text).replace(/\{(\w+)\}/g, (_, k) => werte[k] ?? "");
+/* ================================================================ Grundlagen */
+const W = 384, H = 216, FEIN = 2;   // FEIN: Bildpunkte pro Raster-Pixel (halbe Pixel für Details)
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+cv.width = W * FEIN; cv.height = H * FEIN;
+const Q = new URLSearchParams(location.search);
+let T = 0;                       // Zeit in Sekunden
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let K = FEIN;   // echte Bildpunkte pro Raster-Pixel, passt sich der Fenstergröße an
+const halb = v => Math.round(v * 2) / 2;
+function rr(c2d, x, y, w, h, c) {   // auf echte Bildpunkte runden, damit nichts verschwimmt
+  const x0 = Math.round(halb(x) * K), y0 = Math.round(halb(y) * K), x1 = Math.round((halb(x) + w) * K), y1 = Math.round((halb(y) + h) * K);
+  c2d.fillStyle = c; c2d.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+}
+function R(x, y, w, h, c) { rr(ctx, x, y, w, h, c); }
+function P(x, y, c) { R(x, y, 1, 1, c); }
+const KONTUR = "rgba(20,16,30,.55)";
+function U(x, y, w, h, c = KONTUR) { x = halb(x); y = halb(y); R(x - .5, y, .5, h, c); R(x + w, y, .5, h, c); R(x, y - .5, w, .5, c); R(x, y + h, w, .5, c); }
+function hell(c, k = .35) {
+  const m = /^#([0-9a-f]{6})$/i.exec(c || ""); if (!m) return "rgba(255,255,255,.3)";
+  const n = parseInt(m[1], 16), f = v => Math.round(v + (255 - v) * k);
+  return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`;
+}
+function lies(k, d) { try { const v = localStorage.getItem("buero:" + k); return v === null ? d : v; } catch (e) { return d; } }
+function merk(k, v) { try { localStorage.setItem("buero:" + k, v); } catch (e) {} }
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function zufall(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ================================================================ Pixel-Schrift 3x5 */
+const G = {
+  A:[".#.","#.#","###","#.#","#.#"],B:["##.","#.#","##.","#.#","##."],C:[".##","#..","#..","#..",".##"],
+  D:["##.","#.#","#.#","#.#","##."],E:["###","#..","##.","#..","###"],F:["###","#..","##.","#..","#.."],
+  G:[".##","#..","#.#","#.#",".##"],H:["#.#","#.#","###","#.#","#.#"],I:["###",".#.",".#.",".#.","###"],
+  J:["..#","..#","..#","#.#",".#."],K:["#.#","#.#","##.","#.#","#.#"],L:["#..","#..","#..","#..","###"],
+  M:["#.#","###","###","#.#","#.#"],N:["##.","#.#","#.#","#.#","#.#"],O:[".#.","#.#","#.#","#.#",".#."],
+  P:["##.","#.#","##.","#..","#.."],Q:[".#.","#.#","#.#","##.",".##"],R:["##.","#.#","##.","#.#","#.#"],
+  S:[".##","#..",".#.","..#","##."],T:["###",".#.",".#.",".#.",".#."],U:["#.#","#.#","#.#","#.#","###"],
+  V:["#.#","#.#","#.#","#.#",".#."],W:["#.#","#.#","###","###","#.#"],X:["#.#","#.#",".#.","#.#","#.#"],
+  Y:["#.#","#.#",".#.",".#.",".#."],Z:["###","..#",".#.","#..","###"],
+  0:["###","#.#","#.#","#.#","###"],1:[".#.","##.",".#.",".#.","###"],2:["##.","..#",".#.","#..","###"],
+  3:["##.","..#",".#.","..#","##."],4:["#.#","#.#","###","..#","..#"],5:["###","#..","##.","..#","##."],
+  6:[".##","#..","###","#.#","###"],7:["###","..#",".#.",".#.",".#."],8:["###","#.#","###","#.#","###"],
+  9:["###","#.#","###","..#","##."],".":["...","...","...","...",".#."],",":["...","...","...",".#.","#.."],
+  "!":[".#.",".#.",".#.","...",".#."],"?":["##.","..#",".#.","...",".#."],":":["...",".#.","...",".#.","..."],
+  "-":["...","...","###","...","..."],"'":[".#.",".#.","...","...","..."],"/":["..#","..#",".#.","#..","#.."],
+  "(":[".#.","#..","#..","#..",".#."],")":[".#.","..#","..#","..#",".#."],"+":["...",".#.","###",".#.","..."],
+  "=":["...","###","...","###","..."],"*":["#.#",".#.","#.#","...","..."],"♪":[".##",".#.",".#.","##.","##."],"♥":["#.#","###","###",".#.","..."]
+};
+const UML = { "Ä": "A", "Ö": "O", "Ü": "U" };
+const norm = s => String(s).toUpperCase().replace(/ß/g, "SS");
+const txtW = (s, g = 1) => Math.max(0, (norm(s).length * 4 - 1) * g);
+function txt(s, x, y, c, g = 1) {   // g = .5: halbe Größe (für kleine Schilder)
+  let cx = halb(x); y = halb(y);
+  for (const ch of norm(s)) {
+    const gl = G[UML[ch] || ch];
+    if (gl) for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) if (gl[r][k] === "#") R(cx + k * g, y + r * g, g, g, c);
+    if (UML[ch]) { R(cx, y - 2 * g, g, g, c); R(cx + 2 * g, y - 2 * g, g, g, c); }
+    cx += 4 * g;
+  }
+}
+function umbrechen(s, max = 20) {
+  const zeilen = []; let z = "";
+  for (const w of norm(s).split(" ")) {
+    if ((z + " " + w).trim().length > max && z) { zeilen.push(z); z = w; } else z = (z + " " + w).trim();
+  }
+  if (z) zeilen.push(z);
+  return zeilen;
+}
+
+/* ================================================================ Datum, Feste */
+function heuteDatum() {
+  if (Q.get("datum")) { const [y, m, d] = Q.get("datum").split("-").map(Number); return new Date(y, m - 1, d, 12); }
+  return new Date();
+}
+function stunde() {
+  if (Q.has("zeit")) return Number(Q.get("zeit"));
+  const n = new Date(); return n.getHours() + n.getMinutes() / 60;
+}
+function ostern(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    monat = Math.floor((h + l - 7 * m + 114) / 31), tag = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, monat - 1, tag);
+}
+function feste(d) {
+  const y = d.getFullYear(), m = d.getMonth() + 1, t = d.getDate(), f = {};
+  const abstand = Math.round((new Date(y, m - 1, t) - ostern(y)) / 864e5);
+  if (m === 12 && t <= 23) f.advent = 1;
+  if (m === 12 && t === 6) f.nikolaus = 1;
+  if (m === 12 && t >= 24 && t <= 26) f.weihnachten = 1;
+  if ((m === 12 && t === 31) || (m === 1 && t === 1)) f.silvester = 1;
+  if (abstand >= -2 && abstand <= 1) f.ostern = 1;
+  if (abstand === -48 || abstand === -47 || (m === 11 && t === 11)) f.fasching = 1;
+  if (m === 10 && t === 31) f.halloween = 1;
+  if (m === 10 && t === 26) f.national = 1;
+  if (d.getDay() === 5) f.freitag = 1;
+  return f;
+}
+const HEUTE = heuteDatum();
+const FEST = feste(HEUTE);
+const MONATE = S.ui.months;
+
+/* ================================================================ Belegschaft */
+const ARTNAME = S.ui.species;
+const BELEGSCHAFT = {
+  "my blog":    { name: "Bruno", art: "hund",   fell: "#b07a45", ohr: "#6b4426", shirt: "#d9534f", hose: "#3b4a6b", gb: "14.3" },
+  "newsletter": { name: "Zorg",  art: "alien",  haut: "#7fd36b", shirt: "#3a6fd8", hose: "#2b2b3b", gb: "1.12" },
+  "old shop":   { name: "Heidi", art: "mensch", haut: "#e9b98f", haar: "#d8d8d8", frisur: "dutt", shirt: "#9c36b5", hose: "#495057", gb: "5.5", brille: 1 },
+};
+const CLAWDI = { name: "Clawdi", art: "roboter", haut: "#adb5bd", shirt: "#d97757", hose: "#495057", gb: "30.11" };
+const CHEF = { name: S.people.boss, art: "walross" };
+const DESIGNERIN = { name: S.people.designer, art: "mensch", haut: "#e0ac69", haar: "#f783ac", frisur: "lang", shirt: "#1b1a22", hose: "#5f3dc4", gb: "8.4", brille: 1 };
+const PERSONAL = { name: S.people.hr, art: "mensch", haut: "#f1c7a0", haar: "#8d5524", frisur: "dutt", shirt: "#0ca678", hose: "#343a40", gb: "19.9", brille: 1 };
+const PIZZABOTE = { name: S.people.pizza, art: "mensch", haut: "#d9a066", haar: "#1b1a22", frisur: "kappe", kappe: "#e03131", shirt: "#f1f3f5", hose: "#c92a2a" };
+const NIKOLAUS = { name: S.people.nicholas, art: "mensch", haut: "#f1c7a0", haar: "#f8f9fa", frisur: "kurz", bart: 1, shirt: "#c92a2a", hose: "#c92a2a", nikolaus: 1 };
+
+const NAMEN = S.people.names;
+const FARBEN = ["#e03131","#f08c00","#2f9e44","#1971c2","#9c36b5","#0ca678","#e64980","#fab005","#495057"];
+function erfinde(projekt) {
+  const r = zufall(hash(projekt)), w = a => a[Math.floor(r() * a.length)];
+  const art = w(["mensch","mensch","alien","katze","hund","frosch","pinguin","baer"]);
+  return { name: w(NAMEN[art]), art, haut: art === "alien" ? w(["#7fd36b","#74c0fc","#b197fc"]) : art === "frosch" ? "#5bbf4a" : w(["#f1c7a0","#e0ac69","#c68b5e","#8d5524"]),
+    fell: w(["#b07a45","#6c757d","#e8a25c","#3d2a1a","#f1f3f5"]), ohr: "#4a3220", haar: w(["#2b1d14","#e8c07d","#a0522d","#1b1a22","#d8d8d8"]),
+    frisur: w(["kurz","lang","dutt","glatze","kappe"]), kappe: w(FARBEN), shirt: w(FARBEN), hose: w(["#343a40","#1f3b5c","#495057","#5c3d2e"]),
+    gb: `${1 + Math.floor(r() * 28)}.${1 + Math.floor(r() * 12)}` };
+}
+function hatGeburtstag(L) {
+  if (!L.gb) return false;
+  const [d, m] = L.gb.split(".").map(Number);
+  return HEUTE.getDate() === d && HEUTE.getMonth() + 1 === m;
+}
+function gbText(L) { const [d, m] = L.gb.split(".").map(Number); return `${MONATE[m - 1]} ${d}`; }
+
+const SPRUECHE = S.say.species, SCHLAF = S.say.sleep, PANIK = S.say.panic, BALD = S.say.soon, WINKEN = S.say.wave;
+const KAFFEE = S.say.coffee, ZOCKEN = S.say.gaming, CHATS = S.say.chats, CHEF_SAGT = S.say.boss;
+
+/* ================================================================ Stile */
+const STILE = {
+  station: { name: S.ui.styles.station, tisch: "#d0d6e0", tischH: "#eef1f6", tischV: "#9aa3b2", bein: "#6c7587", stuhl: "#4c5a7a", glow: "#74c0fc", schild: "#e9ecef" },
+  loft:    { name: S.ui.styles.loft,        tisch: "#a8743f", tischH: "#c48d55", tischV: "#7c532b", bein: "#4a3220", stuhl: "#3a3a3a", glow: "#ffe8a3", schild: "#f8f1d8" },
+  neon:    { name: S.ui.styles.neon,        tisch: "#2a2440", tischH: "#ff5ec7", tischV: "#1f1a33", bein: "#14111f", stuhl: "#3b2f63", glow: "#5ef1ff", schild: "#2a2440" },
+  beisl:   { name: S.ui.styles.beisl,       tisch: "#7a4a24", tischH: "#9c6535", tischV: "#5a3519", bein: "#3a2210", stuhl: "#6b3f1d", glow: "#ffd8a8", schild: "#f3e9cf" },
+};
+const je = (station, loft, neon, beisl) => ({ station, loft, neon, beisl })[stil];
+let stil = STILE[Q.get("stil") || lies("stil", "station")] ? (Q.get("stil") || lies("stil", "station")) : "station";
+const FENSTER = [{ x: 30, y: 8, w: 58, h: 34 }, { x: 102, y: 8, w: 58, h: 34 }, { x: 174, y: 8, w: 58, h: 34 }];
+function fensterZeilen(f) { // Zeilen [x0, x1] je y, bei der Raumstation rund
+  const zeilen = [];
+  for (let y = f.y; y < f.y + f.h; y++) {
+    if (stil === "station") {
+      const r = 16, cx = f.x + f.w / 2, cy = f.y + f.h / 2, dy = y + 0.5 - cy;
+      if (Math.abs(dy) >= r) continue;
+      const hw = Math.floor(Math.sqrt(r * r - dy * dy));
+      zeilen.push([y, cx - hw, cx + hw]);
+    } else zeilen.push([y, f.x, f.x + f.w]);
+  }
+  return zeilen;
+}
+function imFenster(x, y) {
+  for (const f of FENSTER) for (const [zy, a, b] of fensterZeilen(f)) if (zy === Math.round(y) && x >= a && x < b) return true;
+  return false;
+}
+
+const hintergrund = document.createElement("canvas");
+function baueHintergrund() {
+  hintergrund.width = W * K; hintergrund.height = H * K;
+  const h = hintergrund.getContext("2d"), r = zufall(42);
+  const F = (x, y, w, hh, c) => rr(h, x, y, w, hh, c);
+  if (stil === "station") {
+    F(0, 0, W, 56, "#2b3346");
+    for (let x = 0; x < W; x += 24) { F(x, 0, .5, 56, "#232a3b"); F(x + .5, 0, .5, 56, "#323b51"); }
+    F(0, 6, W, .5, "#3d4760"); F(0, 48, W, .5, "#3d4760");
+    for (let x = 4; x < W; x += 24) { F(x, 51, 2, 2, "#4c5a7a"); F(x, 51, 1, .5, "#6c7a99"); }
+    for (let x = 12; x < W; x += 24) for (const y of [9, 45]) F(x, y, .5, .5, "#5b6477");
+    F(0, 54, W, 3, "#1d2230"); F(0, 54, W, .5, "#4c5a7a");
+    F(0, 57, W, H - 57, "#3a4256");
+    for (let x = 0; x < W; x += 16) F(x, 57, .5, H - 57, "#2f3648");
+    for (let y = 57; y < H; y += 16) { F(0, y, W, .5, "#2f3648"); F(0, y + .5, W, .5, "#434c62"); }
+    for (let x = 2; x < W; x += 16) for (let y = 59; y < H; y += 16) { F(x, y, .5, .5, "#525c74"); F(x + 11.5, y + 11.5, .5, .5, "#525c74"); }
+    for (let i = 0; i < 40; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 58)), .5, .5, "#4a5369");
+  } else if (stil === "loft") {
+    F(0, 0, W, 56, "#8e4436");
+    for (let y = 0; y < 56; y += 4) {
+      F(0, y, W, .5, "#6f342a"); F(0, y + .5, W, .5, "#a5584a");
+      for (let x = ((y / 4) % 2) * 6; x < W; x += 12) F(x, y, .5, 4, "#6f342a");
+    }
+    for (let i = 0; i < 90; i++) F(Math.floor(r() * W * 2) / 2, Math.floor(r() * 112) / 2, 2.5, .5, r() > .5 ? "#a14f3f" : "#7d3b2f");
+    F(0, 54, W, 3, "#3b2a1e"); F(0, 54, W, .5, "#5c4033");
+    F(0, 57, W, H - 57, "#9a6a3a");
+    for (let y = 57; y < H; y += 6) {
+      F(0, y, W, .5, "#7d532b"); F(0, y + .5, W, .5, "#ab7b48");
+      for (let x = Math.floor(r() * 40); x < W; x += 40 + Math.floor(r() * 30)) F(x, y, .5, 6, "#7d532b");
+      for (let i = 0; i < 6; i++) F(Math.floor(r() * W), y + 2 + Math.floor(r() * 6) / 2, 3, .5, "#8f6033");
+    }
+    F(150, 150, 90, 50, "#7b2d3a"); F(152, 152, 86, 46, "#93404c"); // Teppich
+    for (let x = 156; x < 236; x += 8) F(x, 172, 4, 2, "#c06a5a");
+  } else if (stil === "beisl") {
+    F(0, 0, W, 56, "#e6d6b0");
+    for (let i = 0; i < 160; i++) F(Math.floor(r() * W * 2) / 2, Math.floor(r() * 68) / 2, .5, .5, r() > .5 ? "#d9c79c" : "#f0e4c6");
+    F(0, 44, W, 10, "#6b4226"); F(0, 44, W, 1, "#8a5a34"); F(0, 45, W, .5, "#4a2c17");   // Holz-Lamperie
+    for (let x = 0; x < W; x += 12) { F(x, 45.5, .5, 8.5, "#4a2c17"); F(x + .5, 45.5, .5, 8.5, "#7d4e2c"); F(x + 3, 47, 6, 5, "#5e3a20"); F(x + 3, 47, 6, .5, "#7d4e2c"); }
+    F(0, 54, W, 3, "#3a2210"); F(0, 54, W, .5, "#5c3a1e");
+    F(0, 57, W, H - 57, "#cdb88e");                                                        // Fliesen
+    for (let y = 57; y < H; y += 10) for (let x = (((y - 57) / 10) % 2) * 10; x < W; x += 20) { F(x, y, 10, 10, "#8f5b3a"); F(x, y, 10, .5, "#a56d48"); }
+    for (let y = 57; y < H; y += 10) F(0, y, W, .5, "rgba(0,0,0,.12)");
+    for (let i = 0; i < 50; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 58)), .5, .5, "rgba(0,0,0,.15)");
+  } else {
+    F(0, 0, W, 56, "#1c1630");
+    for (let x = 0; x < W; x += 32) F(x, 0, 1, 56, "#241d3c");
+    F(0, 54, W, 3, "#ff5ec7");
+    F(0, 57, W, H - 57, "#221b38");
+    for (let y = 57; y < H; y += 12) for (let x = ((y - 57) / 12 % 2) * 12; x < W; x += 24) { F(x, y, 12, 12, "#1d1730"); F(x, y, 12, .5, "#2a2147"); }
+    for (let x = 0; x < W; x += 48) { F(x, 60, .5, H - 60, "#3a2f66"); F(x + .5, 60, .5, H - 60, "#2c2450"); }
+  }
+}
+
+/* ================================================================ Himmel in den Fenstern */
+const STERNE = Array.from({ length: 90 }, (_, i) => { const r = zufall(i * 7 + 3); return { x: r() * W, y: r() * 44, p: r() * 6 }; });
+const SCHNEE = Array.from({ length: 70 }, (_, i) => { const r = zufall(i * 13 + 5); return { x: r() * 240, o: r() * 40, v: 4 + r() * 5 }; });
+let feuerwerk = [];
+function zeichneFenster() {
+  const h = stunde();
+  const nacht = stil === "station" || h < 6 || h >= 19.5;
+  const daemmer = !nacht && (h < 7.5 || h >= 17);
+  for (const f of FENSTER) {
+    const zeilen = fensterZeilen(f);
+    for (const [y, a, b] of zeilen) {
+      const t = (y - f.y) / f.h;
+      let c;
+      if (stil === "station") c = t < .5 ? "#05060f" : "#070a1a";
+      else if (nacht) c = t < .4 ? "#0b1030" : t < .8 ? "#141c44" : "#1b2550";
+      else if (daemmer) c = t < .3 ? "#3b2c6b" : t < .6 ? "#a24f7a" : "#f08c5a";
+      else c = t < .3 ? "#4a9be0" : t < .7 ? "#6fb4ea" : "#a8d8f0";
+      R(a, y, b - a, 1, c);
+    }
+  }
+  if (nacht) for (const s of STERNE) if (imFenster(s.x, s.y + 8)) P(s.x, s.y + 8, (Math.sin(T * 2 + s.p) > .6) ? "#ffffff" : "#8d96c7");
+  if (stil === "station") {
+    // Erde im mittleren Fenster
+    const f = FENSTER[1], cx = f.x + f.w / 2, cy = f.y + f.h + 10;
+    for (const [y, a, b] of fensterZeilen(f)) for (let x = a; x < b; x++) {
+      const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy < 22 * 22) {
+        const land = Math.sin((x + T * 2) * .35) + Math.cos(y * .6 + x * .1) > .9;
+        P(x, y, land ? "#40c057" : (dx * dx + dy * dy > 20 * 20 ? "#a5d8ff" : "#1c7ed6"));
+      }
+    }
+    const m = FENSTER[2]; R(m.x + 36, m.y + 9, 5, 5, "#e9ecef"); P(m.x + 37, m.y + 10, "#adb5bd");
+    const s = FENSTER[0]; R(s.x + 18, s.y + 12, 4, 4, "#ffe066"); R(s.x + 17, s.y + 13, 6, 2, "#fff3bf");
+  } else {
+    if (!nacht) {
+      R(FENSTER[0].x + 8, FENSTER[0].y + 5, 6, 6, daemmer ? "#ffa94d" : "#ffe066");
+      for (let i = 0; i < 3; i++) { // Wolken
+        const x = ((T * 3 + i * 90) % 260) - 20, y = 12 + i * 7;
+        for (const [dx, dy, w] of [[0, 2, 14], [3, 0, 8], [8, 1, 6]]) for (let k = 0; k < w; k++) if (imFenster(x + dx + k, y + dy)) { P(x + dx + k, y + dy, "#ffffff"); P(x + dx + k, y + dy + 1, "#e9f2fb"); }
+      }
+    } else R(FENSTER[2].x + 40, FENSTER[2].y + 6, 5, 5, "#f1f3f5");
+    // Häuser
+    if (stil === "beisl") for (const f of FENSTER) {
+      const r = zufall(f.x + 5), boden = f.y + f.h;
+      for (let x = f.x - 2; x < f.x + f.w; x += 14) {
+        const hh = 18 + Math.floor(r() * 8), fa = ["#f2c14e", "#e8a0a0", "#b5d6a7", "#f1e3c8", "#9fc5e8"][Math.floor(r() * 5)];
+        R(x, boden - hh, 14, hh, nacht ? "#2a2c40" : fa); R(x, boden - hh, 14, 1, nacht ? "#1d1f30" : "#8a6d4b");
+        for (let wy = boden - hh + 3; wy < boden - 6; wy += 5) for (let wx = x + 2; wx < x + 12; wx += 4)
+          R(wx, wy, 2, 3, nacht ? (r() > .5 ? "#ffd43b" : "#1b1a2a") : "#5c6d85");
+      }
+      R(f.x, boden - 3, f.w, 3, nacht ? "#2b2b33" : "#6c6f78"); R(f.x, boden - 3, f.w, .5, "#9a9ca5");   // Straße
+      if (nacht) for (const lx of [f.x + 10, f.x + 44]) { R(lx, boden - 14, 1, 11, "#343a40"); R(lx - 1, boden - 15, 3, 1.5, "#ffe066"); }
+    }
+    else for (const f of FENSTER) {
+      const r = zufall(f.x);
+      for (let x = f.x; x < f.x + f.w; x += 7) {
+        const hh = 6 + Math.floor(r() * 12), farbe = stil === "neon" ? "#120e22" : (nacht ? "#1d1f33" : "#5c677d");
+        R(x, f.y + f.h - hh, 7, hh, farbe);
+        for (let wy = f.y + f.h - hh + 2; wy < f.y + f.h - 1; wy += 3) for (let wx = x + 1; wx < x + 6; wx += 2)
+          { const an = r() > (nacht || stil === "neon" ? .45 : .9), c = ["#ff5ec7", "#5ef1ff", "#ffe066"][Math.floor(r() * 3)];
+            if (an) P(wx, wy, stil === "neon" ? c : "#ffe066"); }
+      }
+    }
+    if (stil === "neon") for (let i = 0; i < 40; i++) { // Regen
+      const x = (i * 37 + Math.floor(T * 60) * 3) % 240, y = 8 + ((i * 19 + T * 80) % 34);
+      if (imFenster(x, y)) { P(x, y, "#7c8db5"); if (imFenster(x, y + 1)) P(x, y + 1, "#5c6d95"); }
+    }
+    if (FEST.advent || FEST.weihnachten) for (const s of SCHNEE) {
+      const x = s.x + Math.sin(T + s.o) * 2, y = 8 + ((s.o + T * s.v) % 34);
+      if (imFenster(x, y)) P(x, y, "#ffffff");
+    }
+  }
+  if (FEST.silvester) {
+    if (Math.random() < .03) feuerwerk.push({ x: rnd(36, 226), y: rnd(12, 28), t: 0, c: pick(["#ff6b6b", "#ffe066", "#74c0fc", "#b197fc", "#69db7c"]) });
+    feuerwerk = feuerwerk.filter(b => (b.t += 1 / 60) < 1.4);
+    for (const b of feuerwerk) for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, r = b.t * 10, x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r + b.t * b.t * 4;
+      if (imFenster(x, y)) P(x, y, b.c);
+    }
+  }
+  zeichneHimmel();
+  // Rahmen
+  for (const f of FENSTER) {
+    if (stil === "station") {
+      for (const [y, a, b] of fensterZeilen(f)) { P(a - 1, y, "#8a94a8"); P(a - 2, y, "#5b6477"); P(b, y, "#8a94a8"); P(b + 1, y, "#5b6477"); }
+      const z = fensterZeilen(f); R(z[0][1], z[0][0] - 1, z[0][2] - z[0][1], 1, "#8a94a8"); const l = z[z.length - 1]; R(l[1], l[0] + 1, l[2] - l[1], 1, "#5b6477");
+    } else {
+      const c = je(null, "#2b2b2b", "#ff5ec7", "#4a2c17");
+      if (stil === "beisl") { // Vorhänge rot-weiß kariert
+        for (let x = f.x; x < f.x + f.w; x += 2) for (let y = f.y; y < f.y + 5; y += 2) R(x, y, 2, 2, ((x - f.x) / 2 + (y - f.y) / 2) % 2 ? "#f8f9fa" : "#c92a2a");
+        for (const sx of [f.x, f.x + f.w - 6]) for (let x = sx; x < sx + 6; x += 2) for (let y = f.y + 5; y < f.y + f.h - 4; y += 2) R(x, y, 2, 2, ((x - sx) / 2 + (y - f.y) / 2) % 2 ? "#f1e6e6" : "#b02525");
+      }
+      R(f.x - 2, f.y - 2, f.w + 4, 2, c); R(f.x - 2, f.y + f.h, f.w + 4, 2, c); R(f.x - 2, f.y, 2, f.h, c); R(f.x + f.w, f.y, 2, f.h, c);
+      if (stil === "loft") { R(f.x + f.w / 3, f.y, 1, f.h, c); R(f.x + 2 * f.w / 3, f.y, 1, f.h, c); R(f.x, f.y + f.h / 2, f.w, 1, c); }
+      if (stil === "loft") R(f.x - 3, f.y + f.h + 2, f.w + 6, 2, "#5c4033");
+      if (stil === "beisl") {
+        R(f.x + f.w / 2 - .5, f.y, 1, f.h, c); R(f.x, f.y + f.h / 3, f.w, 1, c);
+        R(f.x - 3, f.y + f.h + 1, f.w + 6, 2, "#5c3a1e");                       // Fensterbank mit Geranien
+        R(f.x + 4, f.y + f.h - 2, f.w - 8, 3, "#8d5524"); R(f.x + 4, f.y + f.h - 2, f.w - 8, .5, "#a9744f");
+        for (let x = f.x + 5; x < f.x + f.w - 5; x += 3) { R(x, f.y + f.h - 4, 2, 2, "#2f9e44"); P(x + .5, f.y + f.h - 5, (x / 3) % 2 < 1 ? "#e03131" : "#f03e3e"); }
+      }
+    }
+  }
+}
+
+/* ================================================================ Figuren zeichnen */
+const DUNKEL = "#1b1a22";
+function figur(L, x, y, o = {}) {
+  x = Math.round(x); y = Math.round(y);
+  const boden = y; x += Math.round(schwebeX(o.phase || 0)); y += Math.round(schwebeY(o.phase || 0));
+  const p = o.pose || "stand", art = L.art, t = T + (o.phase || 0);
+  const zurueck = !!o.zurueck;
+  const korper = art === "pinguin" ? "#1d1d24" : art === "walross" ? "#2b2d42" : (L.shirt || "#868e96");
+  const hand = L.haut || L.fell || "#f1c7a0";
+  let hy = y - 21, hx = x - 4;
+  if (p === "sleep") hy += 4;
+  let zit = 0; if (p === "panic") zit = Math.round(Math.sin(t * 40));
+  hx += zit;
+  if (!o.sitzt) { R(x - 4, boden - .5, 8, 1, "rgba(0,0,0,.22)"); R(x - 3, boden, 6, .5, "rgba(0,0,0,.15)"); }
+  // Beine
+  let l1 = 0, l2 = 0;
+  if (p === "walk") { const f = Math.floor(t * 8) % 2; l1 = f ? -1 : 0; l2 = f ? 0 : -1; }
+  if (art === "pinguin") { R(x - 3, y - 1 + l1, 3, 1, "#f08c00"); R(x + 1, y - 1 + l2, 3, 1, "#f08c00"); R(x - 3, y - 6, 7, 5, "#1d1d24"); R(x - 2, y - 6, 5, 4, "#f1f3f5"); }
+  else {
+    const hc = art === "walross" ? "#2b2d42" : (L.hose || "#343a40");
+    R(x - 3, y - 6, 2, 6 + l1, hc); R(x + 1, y - 6, 2, 6 + l2, hc);
+    R(x - 3, y - 1 + l1, 2, 1, DUNKEL); R(x + 1, y - 1 + l2, 2, 1, DUNKEL);
+    if (p === "kick") { R(x + 2, y - 5, 4, 2, hc); R(x + 6, y - 5, 1, 2, DUNKEL); }
+  }
+  // Körper
+  const kb = art === "walross" ? 10 : 8;
+  R(x - kb / 2, y - 13, kb, 7, korper); U(x - kb / 2, y - 13, kb, 7);
+  R(x - kb / 2, y - 13, .5, 6.5, "rgba(255,255,255,.2)"); R(x - kb / 2, y - 6.5, kb, .5, "rgba(0,0,0,.25)");
+  if (!zurueck && art !== "pinguin" && art !== "roboter") R(x - 1.5, y - 13, 3, .5, "rgba(0,0,0,.25)");
+  if (art === "pinguin" && !zurueck) { R(x - 2, y - 12, 4, 6, "#f1f3f5"); R(x - 4, y - 13, 8, 1, L.shirt || "#e03131"); }
+  if (art === "walross" && !zurueck) { R(x - 1, y - 13, 2, 5, "#c92a2a"); R(x - 2, y - 13, 1, 2, "#f1f3f5"); R(x + 1, y - 13, 1, 2, "#f1f3f5"); }
+  if (art === "roboter" && !zurueck) { R(x - 2, y - 11, 4, 3, "#ffd43b"); P(x - 1, y - 10, DUNKEL); }
+  if (L.nikolaus && !zurueck) { R(x - 4, y - 8, 8, 1, "#f1f3f5"); }
+  // Arme
+  const ax1 = x - kb / 2 - 2, ax2 = x + kb / 2;
+  const armRunter = (ax, dy = 0) => { R(ax, y - 13 + dy, 2, 6, korper); R(ax, y - 8 + dy, 2, 1, hand); };
+  const armHoch = (ax, dx = 0) => { R(ax + dx, y - 19, 2, 7, korper); R(ax + dx, y - 20, 2, 1, hand); };
+  if (p === "type") { const j = Math.floor(t * 10) % 2; R(ax1, y - 12, 2, 4 - j, korper); P(ax1, y - 9 - j, hand); R(ax2, y - 12, 2, 3 + j, korper); P(ax2, y - 10 + j, hand); }
+  else if (p === "wave") { armRunter(ax1); armHoch(ax2, Math.round(Math.sin(t * 9))); }
+  else if (p === "cheer") { const j = Math.floor(t * 6) % 2; armHoch(ax1, -j); armHoch(ax2, j); }
+  else if (p === "panic") { R(ax1 + zit, y - 19, 2, 7, korper); R(ax2 + zit, y - 19, 2, 7, korper); P(ax1 + 1 + zit, y - 18, hand); P(ax2 + zit, y - 18, hand); }
+  else if (p === "sleep") { R(x - 6, y - 10, 12, 2, korper); }
+  else if (p === "drink" && stil === "beisl") { armRunter(ax1); R(ax2, y - 13, 2, 3, korper); R(ax2 - 1, y - 16, 3, 3.5, "#f5b82e"); R(ax2 - 1, y - 16.5, 3, 1, "#fff"); R(ax2 + 2, y - 15, .5, 2, "#fff"); }
+  else if (p === "drink") { armRunter(ax1); R(ax2, y - 13, 2, 3, korper); R(ax2 - 1, y - 16, 3, 3, "#f8f9fa"); P(ax2, y - 16, "#8d5524"); }
+  else if (p === "eat") { armRunter(ax1); R(ax2, y - 13, 2, 3, korper); R(ax2 - 1, y - 17, 3, 1, "#e8590c"); R(ax2 - 1, y - 16, 2, 2, "#ffd43b"); P(ax2, y - 16, "#e03131"); }
+  else if (p === "kick") { R(ax1 - 1, y - 13, 2, 4, korper); R(ax2 + 1, y - 13, 2, 4, korper); }
+  else if (p === "play") { R(ax1 + 1, y - 12, 2, 4, korper); R(ax2 - 1, y - 12, 2, 4, korper); }
+  else { const s = p === "walk" ? (Math.floor(t * 8) % 2 ? 1 : -1) : 0; armRunter(ax1, s); armRunter(ax2, -s); }
+  kopf(L, hx, hy, p, zurueck, o);
+}
+function kopf(L, hx, hy, p, zurueck, o) {
+  const art = L.art, auge = DUNKEL;
+  const zu = p === "sleep" || (Math.sin(T * 1.3 + (o.phase || 0) * 7) > .985);
+  const augen = (y, c = auge, gross = false) => {
+    if (zurueck) return;
+    if (zu) { R(hx + 1, y + 1, 2, 1, c); R(hx + 5, y + 1, 2, 1, c); return; }
+    if (gross) { R(hx + 1, y, 2, 2, c); R(hx + 5, y, 2, 2, c); R(hx + 1, y, 1, .5, "#fff"); R(hx + 5, y, 1, .5, "#fff"); R(hx + 2, y + 1.5, .5, .5, "#ffffff88"); R(hx + 6, y + 1.5, .5, .5, "#ffffff88"); return; }
+    R(hx + 2, y, 1, 2, c); R(hx + 5, y, 1, 2, c); R(hx + 2, y, .5, .5, "#ffffffcc"); R(hx + 5, y, .5, .5, "#ffffffcc");
+  };
+  const wangen = () => { if (!zurueck && p !== "sleep") { R(hx + .5, hy + 5.5, 1, .5, "rgba(255,110,130,.55)"); R(hx + 6.5, hy + 5.5, 1, .5, "rgba(255,110,130,.55)"); } };
+  const mund = (c = "#a33") => {
+    if (zurueck) return;
+    if (p === "panic" || p === "cheer" || p === "wave") R(hx + 3, hy + 6, 2, 2, "#5c1f1f");
+    else if (p !== "sleep") R(hx + 3, hy + 6, 2, 1, c);
+  };
+  if (art === "mensch") {
+    R(hx, hy, 8, 8, zurueck && L.frisur !== "glatze" ? L.haar : L.haut);
+    const hc = L.haar;
+    if (L.frisur === "kurz") { R(hx, hy, 8, 2, hc); P(hx, hy + 2, hc); P(hx + 7, hy + 2, hc); }
+    if (L.frisur === "lang") { R(hx - 1, hy, 10, 2, hc); R(hx - 1, hy + 2, 2, 8, hc); R(hx + 7, hy + 2, 2, 8, hc); }
+    if (L.frisur === "dutt") { R(hx, hy, 8, 2, hc); R(hx + 3, hy - 2, 2, 2, hc); }
+    if (L.frisur === "kappe") { R(hx, hy - 1, 8, 3, L.kappe); R(hx + 1, hy - .5, 3, .5, hell(L.kappe)); if (!zurueck) R(hx - 1, hy + 2, 10, 1, L.kappe); }
+    else if (L.frisur !== "glatze") R(hx + 1, hy + .5, 3, .5, hell(hc));
+    else R(hx + 1, hy + .5, 2, .5, "rgba(255,255,255,.35)");
+    augen(hy + 3); wangen();
+    if (L.brille && !zurueck) { R(hx + 1, hy + 3, 3, 1, "#495057"); R(hx + 4, hy + 3, 3, 1, "#495057"); }
+    if (L.bart && !zurueck) R(hx + 1, hy + 6, 6, 2, L.nikolaus ? "#f8f9fa" : hc); else mund();
+    if (L.nikolaus) { R(hx - 1, hy - 3, 10, 3, "#c92a2a"); R(hx + 2, hy - 6, 4, 3, "#c92a2a"); R(hx - 1, hy - 1, 10, 1, "#f8f9fa"); P(hx + 3, hy - 7, "#ffd43b"); }
+  } else if (art === "alien") {
+    R(hx, hy, 8, 8, L.haut); R(hx + 1, hy - 3, 1, 3, L.haut); R(hx + 6, hy - 3, 1, 3, L.haut);
+    P(hx + 1, hy - 4, "#ff6b6b"); P(hx + 6, hy - 4, "#ff6b6b");
+    augen(hy + 3, DUNKEL, true); mund("#2b5f2b");
+  } else if (art === "katze") {
+    const f = L.fell; R(hx, hy, 8, 8, f); R(hx, hy - 2, 2, 2, f); R(hx + 6, hy - 2, 2, 2, f);
+    if (!zurueck) { P(hx + 1, hy - 1, "#f783ac"); P(hx + 6, hy - 1, "#f783ac"); }
+    R(hx + 3, hy, 2, 1, "#c97b3a");
+    augen(hy + 3, "#2f9e44");
+    if (!zurueck) { R(hx + 3, hy + 5, 2, 1, "#f783ac"); R(hx - 2, hy + 5, 2, 1, "#ced4da"); R(hx + 8, hy + 5, 2, 1, "#ced4da"); }
+  } else if (art === "hund") {
+    R(hx, hy, 8, 8, L.fell); R(hx - 1, hy, 2, 6, L.ohr); R(hx + 7, hy, 2, 6, L.ohr);
+    augen(hy + 2);
+    if (!zurueck) { R(hx + 2, hy + 5, 4, 3, "#e9d3b5"); R(hx + 3, hy + 5, 2, 1, DUNKEL); if (p === "cheer" || p === "wave") P(hx + 4, hy + 7, "#f783ac"); }
+  } else if (art === "frosch") {
+    R(hx, hy + 1, 8, 7, L.haut); R(hx, hy - 1, 3, 3, L.haut); R(hx + 5, hy - 1, 3, 3, L.haut);
+    if (!zurueck) {
+      if (zu) { R(hx, hy, 3, 1, "#2b5f2b"); R(hx + 5, hy, 3, 1, "#2b5f2b"); }
+      else { R(hx, hy - 1, 3, 3, "#fff"); P(hx + 1, hy, DUNKEL); R(hx + 5, hy - 1, 3, 3, "#fff"); P(hx + 6, hy, DUNKEL); }
+      R(hx + 1, hy + 5, 6, 1, "#2b5f2b"); P(hx + 1, hy + 4, "#f783ac"); P(hx + 6, hy + 4, "#f783ac");
+    }
+  } else if (art === "pinguin") {
+    R(hx, hy, 8, 8, "#1d1d24");
+    if (!zurueck) { R(hx + 1, hy + 2, 6, 5, "#f1f3f5"); augen(hy + 3); R(hx + 3, hy + 5, 2, 2, "#f08c00"); }
+  } else if (art === "baer") {
+    R(hx, hy, 8, 8, L.fell); R(hx - 1, hy - 1, 3, 3, L.fell); R(hx + 6, hy - 1, 3, 3, L.fell);
+    augen(hy + 2);
+    if (!zurueck) { R(hx + 2, hy + 4, 4, 3, "#d9b38c"); R(hx + 3, hy + 4, 2, 1, DUNKEL); }
+  } else if (art === "roboter") {
+    R(hx, hy, 8, 8, L.haut); R(hx, hy, 8, 1, "#868e96"); R(hx + 3, hy - 3, 1, 3, "#868e96");
+    P(hx + 3, hy - 4, Math.sin(T * 4) > 0 ? "#ff6b6b" : "#5c1f1f");
+    if (!zurueck) { const c = p === "sleep" ? "#495057" : "#3bc9db"; R(hx + 1, hy + 3, 2, 1, c); R(hx + 5, hy + 3, 2, 1, c); R(hx + 2, hy + 6, 4, 1, "#495057"); }
+  } else if (art === "walross") {
+    R(hx - 1, hy, 10, 9, "#8d6e63"); R(hx + 1, hy - 3, 6, 3, DUNKEL); R(hx + 1, hy - 1, 6, 1, "#c92a2a"); R(hx - 1, hy - 1, 10, 1, DUNKEL);
+    if (!zurueck) { augen(hy + 2); R(hx, hy + 5, 8, 2, "#5d4037"); R(hx + 1, hy + 7, 1, 3, "#fff"); R(hx + 6, hy + 7, 1, 3, "#fff"); }
+  }
+  if (art !== "mensch" && art !== "pinguin" && art !== "roboter" && art !== "walross") wangen();
+  U(art === "walross" ? hx - 1 : hx, hy, art === "walross" ? 10 : 8, art === "walross" ? 9 : 8);
+  if (!zurueck) R(hx + .5, hy + .5, .5, 3, "rgba(255,255,255,.22)");
+  hut(o.hut, hx, hy, L);
+}
+function hut(h, hx, hy, L) {
+  if (!h) return;
+  if (h === "party") { R(hx + 3, hy - 5, 2, 1, "#e64980"); R(hx + 2, hy - 4, 4, 2, "#fab005"); R(hx + 1, hy - 2, 6, 2, "#e64980"); P(hx + 3, hy - 6, "#fff"); P(hx + 4, hy - 6, "#fff"); }
+  if (h === "santa") { R(hx - 1, hy - 1, 10, 1, "#fff"); R(hx, hy - 3, 8, 2, "#e03131"); R(hx + 3, hy - 5, 4, 2, "#e03131"); R(hx + 7, hy - 5, 2, 2, "#fff"); }
+  if (h === "hase") { R(hx + 1, hy - 6, 2, 6, "#f8f9fa"); R(hx + 5, hy - 6, 2, 6, "#f8f9fa"); P(hx + 1, hy - 5, "#f783ac"); P(hx + 6, hy - 5, "#f783ac"); }
+  if (h === "hexe") { R(hx - 2, hy - 1, 12, 1, DUNKEL); R(hx + 1, hy - 4, 6, 3, DUNKEL); R(hx + 3, hy - 7, 3, 3, DUNKEL); R(hx + 1, hy - 2, 6, 1, "#9c36b5"); }
+  if (h === "maske") { R(hx, hy + 2, 8, 3, DUNKEL); P(hx + 2, hy + 3, "#fff"); P(hx + 5, hy + 3, "#fff"); R(hx - 1, hy + 2, 1, 1, "#e64980"); R(hx + 8, hy + 2, 1, 1, "#e64980"); }
+}
+function festHut() {
+  if (FEST.weihnachten) return "santa";
+  if (FEST.silvester) return "party";
+  if (FEST.ostern) return "hase";
+  if (FEST.halloween) return "hexe";
+  if (FEST.fasching) return "maske";
+  return null;
+}
+
+/* ================================================================ Tische, Wege */
+const REIHEN = [92, 132, 172], GAENGE = [64, 114, 154, 194], FLUR_X = 254;
+let tische = [];
+function verteileTische(n) {
+  const spalten = Math.max(4, Math.ceil(n / 3)), breite = 238 / spalten, w = Math.min(44, Math.floor(breite - 10));
+  tische = [];
+  for (let i = 0; i < n; i++) {
+    const s = i % spalten, r = Math.floor(i / spalten); if (r > 2) break;
+    const x = Math.round(10 + s * breite), y = REIHEN[r];
+    tische.push({ x, y, w, cx: x + Math.floor(w / 2), sitzY: y + 5, gangY: y + 22, deko: hash("t" + i) });
+  }
+}
+function gangVon(y) { let best = null, bd = 99; for (const g of GAENGE) { const d = Math.abs(g - y); if (d < bd) { bd = d; best = g; } } return bd <= 9 ? best : null; }
+function route(f, z) {
+  const p = []; let x = f.x, y = f.y;
+  if (f.imSitz && f.tisch) { p.push({ x: f.tisch.x - 5, y: f.tisch.sitzY }, { x: f.tisch.x - 5, y: f.tisch.gangY }); x = f.tisch.x - 5; y = f.tisch.gangY; f.imSitz = false; }
+  if (z.sitz || z.x < FLUR_X - 4) {
+    const zx = z.sitz ? z.tisch.x - 5 : z.x, zy = z.sitz ? z.tisch.gangY : (gangVon(z.y) ?? z.y);
+    if (!(x < FLUR_X - 4 && gangVon(y) !== null && gangVon(y) === zy)) { p.push({ x: FLUR_X, y }, { x: FLUR_X, y: zy }); }
+    p.push({ x: zx, y: zy });
+    if (z.sitz) p.push({ x: z.tisch.x - 5, y: z.tisch.sitzY }, { x: z.x, y: z.y });
+    else if (zy !== z.y) p.push({ x: z.x, y: z.y });
+  } else {
+    if (x < FLUR_X - 4) p.push({ x: FLUR_X, y });
+    p.push({ x: FLUR_X, y: z.y }, { x: z.x, y: z.y });
+  }
+  return p;
+}
+const ORTE = {
+  kaffee: [{ x: 296, y: 66 }, { x: 284, y: 70 }], wasser: [{ x: 330, y: 66 }],
+  chat: [{ x: 318, y: 78 }, { x: 336, y: 78 }],
+  sofa: [{ x: 308, y: 201 }, { x: 324, y: 201 }, { x: 340, y: 201 }],
+  tisch: [{ x: 304, y: 128 }, { x: 320, y: 130 }, { x: 336, y: 128 }, { x: 306, y: 112 }, { x: 334, y: 112 }],
+  drucker: { x: 266, y: 68 }, tuer: { x: 12, y: 62 },
+};
+const belegt = new Map();
+function freierOrt(liste, wer) { for (const o of liste) if (!belegt.has(o)) { belegt.set(o, wer); return o; } return null; }
+function gibFrei(wer) { for (const [o, w] of belegt) if (w === wer) belegt.delete(o); }
+
+/* ================================================================ Partikel, Sprechblasen */
+let partikel = [];
+function teilchen(x, y, o) { partikel.push(Object.assign({ x, y, vx: 0, vy: -8, life: 1.5, max: 1.5, c: "#fff", g: 0, s: 1 }, o)); }
+function konfetti(x, y, n = 40) {
+  for (let i = 0; i < n; i++) teilchen(x, y, { vx: rnd(-40, 40), vy: rnd(-70, -20), g: 90, life: rnd(1.2, 2.2), c: pick(["#ff6b6b", "#ffd43b", "#69db7c", "#74c0fc", "#b197fc", "#f783ac"]) });
+}
+function herz(x, y) { teilchen(x, y, { vy: -10, vx: rnd(-3, 3), life: 1.6, herz: 1, c: "#ff6b6b" }); }
+function zzz(x, y) { teilchen(x, y, { vy: -6, vx: 3, life: 2.4, text: "Z", c: "#dee2e6" }); }
+function rauch(x, y, n = 1) { for (let i = 0; i < n; i++) teilchen(x + rnd(-3, 3), y, { vy: rnd(-14, -8), vx: rnd(-3, 3), life: rnd(1, 2), c: pick(["#868e96", "#adb5bd", "#495057"]), s: 2 }); }
+function muenze(x, y) { teilchen(x, y, { vy: -18, life: 1.2, muenze: 1, c: "#ffd43b" }); }
+function zeichnePartikel(dt) {
+  partikel = partikel.filter(p => (p.life -= dt) > 0);
+  for (const p of partikel) {
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.text) txt(p.text, p.x, p.y, p.c);
+    else if (p.herz) { R(p.x, p.y, 2, 2, p.c); R(p.x + 3, p.y, 2, 2, p.c); R(p.x, p.y + 1, 5, 2, p.c); R(p.x + 1, p.y + 3, 3, 1, p.c); P(p.x + 2, p.y + 4, p.c); }
+    else if (p.muenze) { const w = Math.abs(Math.round(Math.cos(T * 10) * 2)) + 1; R(p.x - w / 2, p.y, w, 5, "#ffd43b"); P(p.x, p.y + 1, "#fff3bf"); }
+    else R(p.x, p.y, p.s, p.s, p.c);
+  }
+}
+/* Sprechblasen werden pro Bild gesammelt und so verteilt, dass sie sich nicht überlappen. */
+let blasenWunsch = [];
+function wunschBlase(text, x, y, rot = false, prio = 0, start = 0) { blasenWunsch.push({ text, x, y, rot, prio, start }); }
+function zeichneBlasen() {
+  const liste = blasenWunsch.sort((a, b) => b.prio - a.prio || a.start - b.start), platz = [];
+  const frei = (r) => r.x >= 1 && r.y >= 1 && r.x + r.w <= W - 1 && r.y + r.h <= H - 1 &&
+    !platz.some(p => r.x < p.x + p.w + 3 && r.x + r.w + 3 > p.x && r.y < p.y + p.h + 4 && r.y + r.h + 4 > p.y);
+  for (const b of liste) {
+    const zeilen = umbrechen(b.text, 22), w = Math.max(...zeilen.map(z => txtW(z))) + 6, h = zeilen.length * 8 + 4;
+    const bx0 = clamp(Math.round(b.x - w / 2), 1, W - w - 1), by0 = clamp(Math.round(b.y - h - 4), 1, H - h - 1);
+    let ziel = null;
+    for (const dy of [0, -(h + 5), h + 30, -2 * (h + 5)]) {
+      for (const dx of [0, -(w / 2 + 4), w / 2 + 4, -(w + 6), w + 6]) {
+        const r = { x: Math.round(clamp(bx0 + dx, 1, W - w - 1)), y: Math.round(by0 + dy), w, h };
+        if (frei(r)) { ziel = r; break; }
+      }
+      if (ziel) break;
+    }
+    if (!ziel) continue;           // kein Platz: diese Blase wartet, bis wieder Platz ist
+    platz.push(ziel);
+    blase(zeilen, b.x, b.y, b.rot, ziel.x, ziel.y, w, h);
+  }
+  blasenWunsch = [];
+}
+function blase(zeilen, x, y, rot, bx, by, w, h) {
+  const bg = rot ? "#ffe3e3" : "#ffffff";
+  // weit weg vom Sprecher: gepunktete Linie zum Kopf
+  const unten = by + h + 3;
+  if (Math.abs(unten - y) > 6 || x < bx - 2 || x > bx + w + 2) {
+    const sx = clamp(Math.round(x), bx + 3, bx + w - 4), zy = y < by ? by - 1 : unten;
+    const n = Math.max(1, Math.round(Math.hypot(x - sx, y - zy) / 3));
+    for (let i = 1; i < n; i += 1) P(sx + (x - sx) * i / n, zy + (y - zy) * i / n, i % 2 ? "#ffffffcc" : "#1b1a2299");
+  }
+  R(bx + 1, by, w - 2, h, bg); R(bx, by + 1, w, h - 2, bg);
+  R(bx + 1, by - 1, w - 2, 1, DUNKEL); R(bx + 1, by + h, w - 2, 1, DUNKEL); R(bx - 1, by + 1, 1, h - 2, DUNKEL); R(bx + w, by + 1, 1, h - 2, DUNKEL);
+  P(bx, by, DUNKEL); P(bx + w - 1, by, DUNKEL); P(bx, by + h - 1, DUNKEL); P(bx + w - 1, by + h - 1, DUNKEL);
+  const sx = clamp(Math.round(x), bx + 3, bx + w - 4);
+  R(sx - 1, by + h, 3, 1, bg); P(sx, by + h + 1, bg); P(sx - 2, by + h, DUNKEL); P(sx + 2, by + h, DUNKEL); P(sx - 1, by + h + 1, DUNKEL); P(sx + 1, by + h + 1, DUNKEL); P(sx, by + h + 2, DUNKEL);
+  zeilen.forEach((z, i) => txt(z, bx + 3, by + 3 + i * 8, rot ? "#c92a2a" : DUNKEL));
+}
+
+/* ================================================================ Mitarbeiter */
+let chefDa = false, pizza = null, kuchen = FEST.freitag ? { bis: Infinity } : null, partyBei = null;
+class Figur {
+  constructor(L) { this.L = L; this.x = ORTE.tuer.x; this.y = ORTE.tuer.y; this.weg = []; this.tempo = 22; this.blaseText = null; this.blaseBis = 0; this.phase = Math.random() * 10; }
+  sag(text, dauer = 2.6, rot = false) { if (this.blaseText !== text || T > this.blaseBis) this.blaseStart = T; this.blaseText = text; this.blaseBis = T + dauer; this.blaseRot = rot; }
+  geheZu(z, dann, tempo = 22) { this.weg = route(this, z); this.dann = dann; this.tempo = tempo; }
+  laufe(dt) {
+    if (!this.weg.length) return false;
+    const z = this.weg[0], dx = z.x - this.x, dy = z.y - this.y, d = Math.hypot(dx, dy), s = this.tempo * dt;
+    if (d <= s) { this.x = z.x; this.y = z.y; this.weg.shift(); if (!this.weg.length && this.dann) { const f = this.dann; this.dann = null; f(); } }
+    else { this.x += dx / d * s; this.y += dy / d * s; }
+    return true;
+  }
+  zeichneBlase() {
+    if (!this.blaseText || T >= this.blaseBis) return;
+    const winkt = this.tun?.art === "winken";
+    wunschBlase(this.blaseText, this.x, this.y - (winkt ? 37 : 22) + schwebeY(this.phase), this.blaseRot, (this.blaseRot ? 2 : 0) + (winkt ? 1 : 0), this.blaseStart || 0);
+  }
+}
+class Mitarbeiter extends Figur {
+  constructor(daten, L, tisch) {
+    super(L); this.daten = daten; this.tisch = tisch; this.x = tisch.cx; this.y = tisch.sitzY; this.imSitz = true;
+    this.tun = null; this.naechstePause = T + rnd(10, 45); this.naechsterSpruch = T + rnd(6, 30); this.geburtstag = hatGeburtstag(L);
+  }
+  get offen() { return (this.daten.aufgaben || []).filter(a => !a.fertig).length; }
+  get frei() { return this.imSitz && !this.tun && !this.weg.length; }
+  get kannPause() { return ["laeuft", "bald"].includes(this.daten.zustand) && !this.offen; }
+  heim(tempo = 22) { gibFrei(this); this.tun = { art: "heim" }; this.geheZu({ sitz: true, tisch: this.tisch, x: this.tisch.cx, y: this.tisch.sitzY }, () => { this.imSitz = true; this.tun = null; this.naechstePause = T + rnd(25, 75); }, tempo); }
+  aktiv(art, ort, dauer, spruch) {
+    this.tun = { art: "hin" };
+    this.geheZu(ort, () => { this.tun = { art, bis: T + dauer }; if (spruch) this.sag(spruch); });
+  }
+  pause() {
+    const r = Math.random();
+    if (pizza && r < .9) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 12), pizza.schnitzel ? S.say.yum_schnitzel : S.say.yum_pizza); }
+    if (kuchen && r < .35) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 10), S.say.cake); }
+    if (r < .4) { const o = freierOrt(ORTE.kaffee, this); if (o) return this.aktiv("drink", o, rnd(4, 8), pick(stil === "beisl" ? KAFFEE_BEISL : KAFFEE)); }
+    if (r < .7) { const partner = alle.find(m => m !== this && m.frei && m.kannPause && !m.istChef); if (partner) return starteChat(this, partner); }
+    { const o = freierOrt(ORTE.sofa, this); if (o) return this.aktiv("play", o, rnd(12, 24), pick(ZOCKEN)); }
+    const o = freierOrt(ORTE.wasser, this); if (o) return this.aktiv("drink", o, rnd(3, 6), S.say.water_break);
+    this.naechstePause = T + 20;
+  }
+  update(dt) {
+    if (this.laufe(dt)) return;
+    const tun = this.tun;
+    // Aufgaben haben Vorrang: aufstehen und winken
+    if (this.offen && (!tun || !["winken", "jubel", "heim"].includes(tun.art)) && !(tun && tun.art === "hin" && tun.winken)) {
+      gibFrei(this); this.verlasseChat();
+      this.tun = { art: "hin", winken: true };
+      this.geheZu({ x: this.tisch.x + this.tisch.w + 7, y: this.tisch.y + 15 }, () => { this.tun = { art: "winken" }; this.sag(pick(WINKEN), 3); });
+      return;
+    }
+    if (tun && tun.art === "winken") {
+      if (!this.offen) { this.tun = { art: "jubel", bis: T + 2.5 }; this.sag(S.say.thanks); }
+      else if (Math.random() < dt / 7) this.sag(pick(WINKEN), 2.5);
+      return;
+    }
+    if (tun && tun.art === "chat") return;
+    if (tun && tun.bis && T > tun.bis) {
+      if (tun.art === "kick") return;
+      this.heim(); return;
+    }
+    if (tun && ["drink", "eat", "play"].includes(tun.art) && chefDa) { this.sag(S.say.boss_here, 2); this.heim(55); return; }
+    if (tun && tun.art === "play" && Math.random() < dt / 6) this.sag(pick(ZOCKEN), 2);
+    if (tun) return;
+    // am Tisch
+    const z = this.daten.zustand;
+    if (z === "ruht" && Math.random() < dt / 1.6) zzz(this.x + 3, this.y - 18);
+    if (z === "problem" && Math.random() < dt * 5) rauch(this.tisch.cx, this.tisch.y - 12);
+    if (T > this.naechsterSpruch) {
+      this.naechsterSpruch = T + rnd(25, 70);
+      const s = z === "ruht" ? pick(SCHLAF) : z === "problem" ? pick(PANIK) : z === "bald" ? pick(BALD) :
+        (this === clawdi && aktuelleDaten && aktuelleDaten.claude.filter(a => !a.fertig).length)
+          ? tf(S.say.todos_waiting, { n: aktuelleDaten.claude.filter(a => !a.fertig).length })
+          : (stil === "beisl" && Math.random() < .4) ? pick(BEISL_SAGT) : pick(SPRUECHE[this.L.art] || SPRUECHE.mensch);
+      this.sag(s, 3, z === "problem");
+    }
+    if (T > this.naechstePause && this.kannPause && !chefDa && !partyBei) this.pause();
+  }
+  verlasseChat() { for (const c of chats) if (c.a === this || c.b === this) c.ende = true; }
+  bote() { // bringt deine Nachricht als Zettel zu Clawdi
+    if (this === clawdi || !clawdi) { this.sag(S.say.noted, 2.5); return; }
+    gibFrei(this); this.verlasseChat(); this.zettel = true;
+    this.tun = { art: "hin" };
+    this.geheZu({ x: clawdi.tisch.cx, y: clawdi.tisch.gangY }, () => {
+      this.zettel = false; this.tun = { art: "bote", bis: T + 2.5 };
+      this.sag(S.say.for_clawdi, 2.2); setTimeout(() => clawdi.sag(S.say.noted, 2.5), 900);
+    }, 30);
+  }
+  pose() {
+    if (this.weg.length) return "walk";
+    const t = this.tun?.art;
+    if (t === "winken") return "wave";
+    if (t === "jubel" || t === "party") return "cheer";
+    if (t === "drink" || t === "eat" || t === "play" || t === "kick") return t;
+    if (t === "chat" || t === "drucker" || t === "bote") return "stand";
+    if (!this.imSitz) return "stand";
+    if (T < spezial.discoBis && this.daten.zustand !== "ruht") return "cheer";
+    if (T < spezial.prostBis && this.daten.zustand !== "ruht") return "drink";
+    if (T < spezial.stromBis) return "stand";
+    return { laeuft: "type", ruht: "sleep", bald: "stand", problem: "panic" }[this.daten.zustand] || "type";
+  }
+  hutJetzt() { return this.geburtstag ? "party" : festHut(); }
+  zeichne() {
+    const p = this.pose();
+    figur(this.L, this.x, this.y, { pose: p, zurueck: p === "play", phase: this.phase, hut: this.hutJetzt() });
+    if (this.zettel) { R(this.x + 4, this.y - 12, 4, 5, "#fff"); R(this.x + 4.5, this.y - 11, 3, .5, "#868e96"); R(this.x + 4.5, this.y - 10, 3, .5, "#868e96"); U(this.x + 4, this.y - 12, 4, 5); }
+    if (this.tun?.art === "winken") { // Schild mit !
+      const b = Math.round(Math.sin(T * 6)), sx = this.x - 5, sy = this.y - 36 + b;
+      R(sx, sy, 11, 9, "#fff"); R(sx, sy + 9, 11, 1, DUNKEL); R(sx + 5, sy + 9, 1, 4, "#8d5524");
+      txt(this.offen > 1 ? String(Math.min(this.offen, 9)) + "!" : "!", sx + (this.offen > 1 ? 2 : 4), sy + 2, "#e03131");
+    }
+  }
+}
+let alle = [], clawdi = null, designer = null, personal = null, aktuelleDaten = null, chats = [];
+function einstellen(m) {   // neuer Mitarbeiter kommt zur Tür herein, Hilde begrüßt ihn
+  m.imSitz = false; m.x = ORTE.tuer.x; m.y = ORTE.tuer.y; tuerOffenBis = T + 3; m.tun = { art: "hin" };
+  setTimeout(() => {
+    m.geheZu({ sitz: true, tisch: m.tisch, x: m.tisch.cx, y: m.tisch.sitzY }, () => { m.imSitz = true; m.tun = null; m.sag(tf(S.say.hello_new, { name: m.L.name }), 3); konfetti(m.x, m.y - 20, 30); ton(TON_JUBEL); });
+    if (personal) { gibFrei(personal); personal.tun = { art: "hin" }; personal.geheZu({ x: m.tisch.cx + 12, y: m.tisch.gangY }, () => { personal.sag(tf(S.say.welcome, { name: m.L.name, project: m.daten.name }), 4); personal.tun = { art: "bote", bis: T + 4 }; }, 30); }
+  }, 400);
+  setTimeout(() => meldung(tf(S.msg.new_hire, { name: esc(m.L.name), species: esc(ARTNAME[m.L.art] || ""), project: esc(m.daten.name) }), m), 600);
+}
+function starteChat(a, b) {
+  const oa = freierOrt([ORTE.chat[0]], a), ob = freierOrt([ORTE.chat[1]], b);
+  if (!oa || !ob) { gibFrei(a); gibFrei(b); a.naechstePause = T + 15; return; }
+  const c = { a, b, zeilen: pick(stil === "beisl" && Math.random() < .6 ? CHATS_BEISL : stil === "station" && Math.random() < .3 ? CHATS_STATION : CHATS), i: 0, naechste: 0, da: 0, ende: false };
+  chats.push(c);
+  for (const [m, o] of [[a, oa], [b, ob]]) { m.tun = { art: "chat" }; m.geheZu(o, () => { c.da++; c.naechste = T + .5; }); }
+}
+function updateChats() {
+  for (const c of chats) {
+    if (c.ende || chefDa) { c.ende = true; continue; }
+    if (c.da < 2 || T < c.naechste) continue;
+    if (c.i < c.zeilen.length) { (c.i % 2 ? c.b : c.a).sag(c.zeilen[c.i], 2.3); c.i++; c.naechste = T + 2.5; }
+    else c.ende = true;
+  }
+  for (const c of chats.filter(c => c.ende)) for (const m of [c.a, c.b]) if (m.tun?.art === "chat") m.heim(chefDa ? 55 : 22);
+  chats = chats.filter(c => !c.ende);
+}
+
+/* ================================================================ Besucher, Tiere, Ereignisse */
+class Besucher extends Figur {
+  constructor(L, schritte) { super(L); this.schritte = schritte; this.warteBis = 0; this.istChef = L === CHEF; this.next(); }
+  next() {
+    const s = this.schritte.shift(); if (!s) { this.weg_ = true; return; }
+    if (s.geh) this.geheZu(s.geh, () => this.next(), s.tempo || 20);
+    else if (s.sag) { this.sag(s.sag, s.warte || 2.5); this.warteBis = T + (s.warte || 2.5); this.wartet = true; }
+    else if (s.tu) { s.tu(this); this.next(); }
+    else if (s.warte) { this.warteBis = T + s.warte; this.wartet = true; }
+  }
+  update(dt) {
+    if (this.laufe(dt)) return;
+    if (this.wartet && T >= this.warteBis) { this.wartet = false; this.next(); }
+  }
+  zeichne() { figur(this.L, this.x, this.y, { pose: this.weg.length ? "walk" : "stand", phase: this.phase, hut: this.L === PIZZABOTE ? null : festHut() }); }
+}
+let besucher = [], tuerOffenBis = 0;
+const termine = { chef: T + rnd(60, 140), drucker: T + rnd(40, 90), pizza: T + rnd(120, 260), party: T + rnd(15, 40), nikolaus: T + 8 };
+const drucker = { klemmt: false, retter: null };
+function ereignisse() {
+  if (T > termine.chef && !chefDa && !partyBei && darfEvent()) {
+    termine.chef = T + rnd(150, 300); chefDa = true; tuerOffenBis = T + 3;
+    besucher.push(new Besucher(CHEF, [
+      { geh: { x: 120, y: 64 } }, { sag: pick(stil === "beisl" ? CHEF_BEISL : CHEF_SAGT), warte: 2.5 },
+      { tu: () => { const m = alle.filter(m => m.imSitz && m.daten.zustand !== "ruht"); for (let i = 0; i < Math.min(2, m.length); i++) pick(m).sag(S.say.yes_boss, 2); } },
+      { geh: { x: 200, y: 114 } }, { sag: pick(CHEF_SAGT), warte: 2.5 },
+      { geh: ORTE.tuer, tempo: 24 }, { tu: () => { chefDa = false; tuerOffenBis = T + 2; } }]));
+  }
+  if (T > termine.drucker && !drucker.klemmt && darfEvent()) { termine.drucker = T + rnd(70, 160); drucker.klemmt = true; drucker.seit = T; }
+  if (drucker.klemmt && !drucker.retter && !chefDa) {
+    const m = alle.filter(m => m.frei && m.kannPause);
+    if (m.length) {
+      const r = pick(m); drucker.retter = r; r.tun = { art: "drucker" };
+      r.geheZu(ORTE.drucker, () => {
+        r.sag(S.say.not_again, 2);
+        setTimeout(() => { r.tun = { art: "kick", bis: T + .7 }; rauch(264, 50, 8); for (let i = 0; i < 6; i++) teilchen(264, 50, { vx: rnd(-30, 30), vy: rnd(-40, -10), g: 60, life: 1.5, c: "#f8f9fa", s: 2 }); }, 1800);
+        setTimeout(() => { drucker.klemmt = false; drucker.retter = null; r.sag(S.say.there_we_go, 2); r.tun = { art: "drucker", bis: T + 1.5 }; }, 2700);
+      });
+    }
+  }
+  if (T > termine.pizza && !pizza && !chefDa && darfEvent()) {
+    termine.pizza = T + rnd(240, 420); tuerOffenBis = T + 3;
+    const beisl = stil === "beisl";
+    besucher.push(new Besucher(beisl ? WIRTIN : PIZZABOTE, [
+      { geh: { x: 320, y: 120 }, tempo: 26 }, { tu: () => { pizza = { bis: T + 45, schnitzel: beisl }; } }, { sag: beisl ? S.say.schnitzel_here : S.say.pizza_here, warte: 2 },
+      { tu: () => { for (const m of alle) if (m.frei && m.kannPause && Math.random() < .75) m.naechstePause = T + rnd(.5, 4); } },
+      { geh: ORTE.tuer, tempo: 26 }, { tu: () => { tuerOffenBis = T + 2; } }]));
+  }
+  if (pizza && T > pizza.bis) pizza = null;
+  const kinder = alle.filter(m => m.geburtstag);
+  if (kinder.length && T > termine.party && !chefDa && !partyBei && darfEvent()) {
+    termine.party = T + rnd(80, 130);
+    const k = pick(kinder); partyBei = k; const gaeste = alle.filter(m => m !== k && m.frei && m.daten.zustand !== "ruht").slice(0, 6);
+    k.tun = { art: "hin" }; k.geheZu({ x: k.tisch.cx, y: k.tisch.gangY }, () => { k.tun = { art: "party" }; });
+    gaeste.forEach((g, i) => { g.tun = { art: "hin" }; const ox = (i % 2 ? 1 : -1) * (10 + Math.floor(i / 2) * 9); g.geheZu({ x: clamp(k.tisch.cx + ox, 6, 250), y: k.tisch.gangY + (i > 3 ? 6 : 2) }, () => { g.tun = { art: "party" }; }); });
+    setTimeout(() => { for (const g of gaeste) g.sag(tf(pick(S.say.party), { name: k.L.name }), 3); ton(TON_JUBEL); }, 6000);
+    setTimeout(() => { konfetti(k.x, k.y - 20, 60); k.sag(S.say.thanks_all, 2.5); }, 9500);
+    setTimeout(() => { for (const m of [k, ...gaeste]) if (["party", "hin"].includes(m.tun?.art)) m.heim(); partyBei = null; }, 12500);
+  }
+  if (FEST.nikolaus && T > termine.nikolaus && !chefDa && darfEvent()) {
+    termine.nikolaus = T + 150; tuerOffenBis = T + 3;
+    const schritte = [];
+    for (const m of alle.slice(0, 12)) schritte.push({ geh: { x: m.tisch.cx + 8, y: m.tisch.gangY } }, { tu: () => { m.tisch.geschenk = true; } });
+    schritte.unshift({ sag: S.say.hohoho, warte: 2 });
+    schritte.push({ sag: S.say.be_good, warte: 2 }, { geh: ORTE.tuer }, { tu: () => { tuerOffenBis = T + 2; } });
+    besucher.push(new Besucher(NIKOLAUS, schritte));
+  }
+  besucher = besucher.filter(b => !b.weg_);
+}
+
+class Tier {
+  constructor(art) { this.art = art; this.x = art === "katze" ? 368 : 220; this.y = art === "katze" ? 200 : 150; this.ziel = null; this.bis = T + 3; this.zustand = "steh"; this.phase = Math.random() * 5; }
+  update(dt) {
+    if (this.ziel) {
+      const dx = this.ziel.x - this.x, dy = this.ziel.y - this.y, d = Math.hypot(dx, dy), s = (this.art === "hund" ? 30 : 18) * dt;
+      this.links = dx < 0;
+      if (d <= s) { this.x = this.ziel.x; this.y = this.ziel.y; const f = this.ziel.dann; this.ziel = null; f && f(); } else { this.x += dx / d * s; this.y += dy / d * s; }
+      return;
+    }
+    if (this.zustand === "schlaf" && Math.random() < dt / 2) zzz(this.x, this.y - 10);
+    if (this.zustand === "streichel" && Math.random() < dt * 2) herz(this.x, this.y - 10);
+    if (T < this.bis) return;
+    if (this.aufTisch) { this.aufTisch.katze = false; this.aufTisch = null; }
+    this.zustand = "steh";
+    const r = Math.random();
+    if (this.art === "katze") {
+      const kandidaten = alle.filter(m => m.imSitz && m.daten.zustand === "laeuft");
+      if (r < .4 && kandidaten.length) {
+        const m = pick(kandidaten), t = m.tisch;
+        this.ziel = { x: t.x + t.w - 6, y: t.y + 1, dann: () => { this.zustand = "schlaf"; this.aufTisch = t; t.katze = true; this.bis = T + rnd(15, 30); setTimeout(() => m.sag(pick(S.say.cat_on_desk), 2.5), 1500); } };
+      } else if (r < .7) this.ziel = { x: 369, y: 199, dann: () => { this.zustand = "schlaf"; this.bis = T + rnd(20, 40); } };
+      else this.ziel = { x: rnd(20, 370), y: rnd(70, 205), dann: () => { this.bis = T + rnd(2, 6); } };
+    } else {
+      if (pizza && r < .6) { this.ziel = { x: 318, y: 134, dann: () => { this.zustand = "streichel"; this.bis = T + 6; } }; return; }
+      const kandidaten = alle.filter(m => !m.weg.length);
+      if (r < .45 && kandidaten.length) {
+        const m = pick(kandidaten), zx = m.imSitz ? m.tisch.cx + 10 : m.x + 8, zy = m.imSitz ? m.tisch.gangY - 3 : m.y;
+        this.ziel = { x: zx, y: zy, dann: () => { this.zustand = "streichel"; this.bis = T + 4; m.sag(pick(S.say.dog_pet), 2.5); } };
+      } else this.ziel = { x: rnd(20, 370), y: rnd(70, 205), dann: () => { this.bis = T + rnd(2, 5); } };
+    }
+  }
+  zeichne() {
+    const x = Math.round(this.x), y = Math.round(this.y), geht = !!this.ziel, f = Math.floor((T + this.phase) * 8) % 2;
+    const s = this.links ? -1 : 1, X = (dx, w) => s > 0 ? x + dx : x - dx - w + 1;
+    if (this.art === "katze") {
+      const c = "#495057", w = "#f1f3f5";
+      if (this.zustand === "schlaf") { R(x - 4, y - 3, 8, 3, c); R(X(2, 3), y - 4, 3, 3, c); P(X(3, 1), y - 5, c); R(X(-5, 2), y - 2, 2, 1, c); P(X(0, 1), y - 2, w); return; }
+      R(X(-4, 8), y - 4, 8, 3, c); R(X(-3, 1), y - 1, 1, geht && f ? 0 : 1, c); R(X(2, 1), y - 1, 1, geht && !f ? 0 : 1, c);
+      R(X(3, 4), y - 7, 4, 4, c); P(X(3, 1), y - 8, c); P(X(6, 1), y - 8, c); P(X(5, 1), y - 6, "#ffd43b");
+      R(X(-6, 2), y - 6 + (f && geht ? 1 : 0), 1, 3, c); R(X(-1, 3), y - 3, 3, 1, w);
+    } else {
+      const c = "#c08552", d = "#6b4426";
+      R(X(-5, 9), y - 5, 9, 4, c); R(X(-1, 4), y - 3, 4, 1, "#e9d3b5");
+      for (const [dx, a] of [[-4, f], [-2, !f], [1, f], [3, !f]]) R(X(dx, 1), y - 1, 1, geht && a ? 0 : 1, d);
+      R(X(3, 4), y - 8, 4, 4, c); R(X(3, 1), y - 8, 1, 3, d); P(X(6, 1), y - 6, DUNKEL); P(X(7, 1), y - 5, DUNKEL);
+      const wedel = Math.sin(T * 20) > 0 ? 0 : 1; R(X(-6, 1), y - 7 + wedel, 1, 3, c);
+    }
+  }
+}
+const katze = new Tier("katze"), hund = new Tier("hund");
+
+/* ================================================================ Raum-Deko */
+function zeichneWandDeko() {
+  // Tür
+  const offen = T < tuerOffenBis;
+  R(4, 20, 18, 36, je("#4c5a7a", "#5c4033", "#2a2440", "#3a2210"));
+  R(6, 22, 14, 34, offen ? "#0b0b10" : je("#6c7a99", "#7c532b", "#3b2f63", "#6b4226"));
+  if (stil === "beisl" && !offen) { R(8, 25, 10, 12, "#7d4e2c"); R(8, 40, 10, 12, "#7d4e2c"); R(9, 26, 8, 4, "#ffe8a3"); }
+  if (!offen) P(17, 40, "#ffd43b");
+  if (FEST.advent || FEST.weihnachten) { R(9, 26, 8, 8, "#2b8a3e"); R(11, 28, 4, 4, offen ? "#0b0b10" : "#6c7a99"); P(13, 34, "#e03131"); }
+  // Uhr
+  const n = new Date(), uhr = `${String(n.getHours()).padStart(2, "0")}${n.getSeconds() % 2 ? ":" : " "}${String(n.getMinutes()).padStart(2, "0")}`;
+  R(240, 12, 26, 11, "#111"); R(241, 13, 24, 9, "#1a0d0d"); txt(uhr, 244, 15, "#ff6b6b");
+  if (stil === "station") {
+    R(30, 46, 202, 7, "#20273a"); { const t = tf(S.canvas.station_sign, { name: EINST.name }); txt(t, 131 - txtW(t) / 2, 47, "#74c0fc"); }
+    for (let i = 0; i < 6; i++) P(272 + i * 4, 10, Math.sin(T * 3 + i) > 0 ? "#51cf66" : "#1b4332");
+  }
+  if (stil === "beisl") {
+    R(30, 46, 202, 7, "#3a2210"); R(30, 46, 202, .5, "#8a5a34"); txt(S.canvas.beisl_sign, 131 - txtW(S.canvas.beisl_sign) / 2, 47, "#e8b04a");
+    // Hirschgeweih und Dartscheibe zwischen den Fenstern
+    { const x = 95, y = 16; R(x - 1, y + 4, 4, 5, "#7d4e2c"); R(x - 2, y + 3, 6, 1, "#5c3a1e");
+      for (const s of [-1, 1]) { R(x + 1 + s * 2, y, 1, 4, "#e9dcc0"); R(x + 1 + s * 4, y - 3, 1, 4, "#e9dcc0"); P(x + 1 + s * 3, y - 1, "#e9dcc0"); P(x + 1 + s * 5, y - 4, "#e9dcc0"); } }
+    { const x = 167, y = 22; R(x - 5, y - 5, 10, 10, "#1b1a22"); R(x - 4, y - 4, 8, 8, "#f1e3c8"); R(x - 3, y - 3, 6, 6, "#c92a2a"); R(x - 2, y - 2, 4, 4, "#f1e3c8"); R(x - 1, y - 1, 2, 2, "#2f9e44");
+      if (spezial.dartBis > T) { P(x + spezial.dartX, y + spezial.dartY, "#ffd43b"); R(x + spezial.dartX + 1, y + spezial.dartY, 2, .5, "#868e96"); } }
+  }
+  if (stil === "loft" || FEST.advent || FEST.weihnachten) {
+    for (let x = 4; x < W; x += 8) { const y = 3 + Math.round(Math.sin(x / 15) * 1.5) + 1; P(x, y - 1, "#343a40"); P(x, y, ["#ffd43b", "#ff6b6b", "#69db7c", "#74c0fc"][((x / 8) + Math.floor(T * 2)) % 4]); }
+  }
+  if (stil === "neon") {
+    const an = Math.sin(T * 9) > -.9;
+    txt(S.canvas.open, 330, 12, an ? "#ff5ec7" : "#5a2350"); R(328, 10, 40, 1, an ? "#ff5ec7" : "#5a2350"); R(328, 18, 40, 1, an ? "#ff5ec7" : "#5a2350");
+    txt(S.canvas.coffee, 285, 22, "#5ef1ff");
+  }
+  if (FEST.national) { R(242, 28, 24, 4, "#e03131"); R(242, 32, 24, 4, "#fff"); R(242, 36, 24, 4, "#e03131"); }
+  if (FEST.fasching) for (let x = 2; x < W; x += 6) R(x, 8 + (x % 12 ? 0 : 1), 3, 2, ["#e64980", "#fab005", "#4dabf7"][(x / 6) % 3 | 0]);
+}
+function zeichneDrucker(dyn) {
+  const s = drucker.klemmt ? Math.round(Math.sin(T * 30)) : 0, x = 256 + s;
+  R(x, 50, 18, 12, "#dee2e6"); R(x, 50, 18, 2, "#f8f9fa"); R(x + 2, 53, 14, 2, "#343a40"); R(x + 12, 57, 3, 2, drucker.klemmt ? "#e03131" : "#51cf66");
+  R(x + 3, 46, 12, 4, "#f8f9fa"); R(x + 1, 62, 16, 2, "#868e96");
+  if (drucker.klemmt && Math.random() < .15) rauch(x + 9, 46);
+  if (drucker.klemmt && !drucker.retter && Math.random() < .005) {}
+}
+function zeichneKaffee() {
+  if (stil === "beisl") return zeichneSchank();
+  R(282, 46, 36, 16, stil === "loft" ? "#7c532b" : stil === "neon" ? "#2a2440" : "#9aa3b2"); R(282, 46, 36, 2, stil === "loft" ? "#a8743f" : stil === "neon" ? "#ff5ec7" : "#d0d6e0");
+  R(288, 32, 14, 14, "#343a40"); R(290, 34, 10, 4, "#212529"); P(292, 35, "#ff6b6b"); R(293, 40, 4, 2, "#adb5bd");
+  if (alle.some(m => m.tun?.art === "drink" && m.x < 310)) for (let i = 0; i < 2; i++) if (Math.random() < .1) teilchen(295, 38, { vy: -6, life: 1, c: "#e9ecef" });
+  R(305, 42, 3, 4, "#f8f9fa"); R(310, 42, 3, 4, "#ffd43b");
+  // Wasserspender
+  R(324, 40, 12, 22, "#e9ecef"); R(326, 28, 8, 12, "#a5d8ff"); R(327, 30, 2, 8, "#d0ebff"); R(328, 46, 4, 2, "#1c7ed6");
+  if (Math.sin(T * .7) > .98) teilchen(330 + rnd(-1, 1), 38, { vy: -4, life: .6, c: "#ffffff" });
+  // Pflanze
+  R(344, 50, 8, 8, "#8d5524"); R(342, 40, 12, 10, "#2f9e44"); R(345, 36, 6, 4, "#40c057");
+  if (stil === "loft") { R(358, 48, 22, 10, "#5c4033"); R(360, 44, 18, 4, "#212529"); const a = T * 6; P(369 + Math.round(Math.cos(a) * 3), 46, "#e03131"); R(368, 45, 2, 2, "#adb5bd"); }
+  if (stil === "neon") { R(360, 26, 18, 32, "#3b2f63"); R(362, 29, 14, 10, Math.sin(T * 5) > 0 ? "#5ef1ff" : "#ff5ec7"); R(364, 44, 3, 3, "#e03131"); R(370, 44, 3, 3, "#ffd43b"); txt("ARC", 363, 50, "#ffd43b"); }
+  if (stil === "station") { R(360, 30, 18, 28, "#20273a"); for (let i = 0; i < 4; i++) R(363, 33 + i * 6, 12, 3, Math.sin(T * 2 + i) > 0 ? "#74c0fc" : "#1c3a5c"); }
+}
+function zeichneTisch(t, m) {
+  const ST = STILE[stil];
+  if (hoverTisch === t) { R(t.x - 2, t.y - 14, t.w + 4, .5, "#ffd43b"); R(t.x - 2, t.y + 16, t.w + 4, .5, "#ffd43b"); R(t.x - 2, t.y - 14, .5, 30, "#ffd43b"); R(t.x + t.w + 1.5, t.y - 14, .5, 30, "#ffd43b"); }
+  const sitzt = m && m.imSitz && !m.weg.length;
+  // Stuhl
+  R(t.cx - 6, t.y - 13, 12, 11, ST.stuhl); R(t.cx - 6, t.y - 13, 12, 1, "#ffffff22");
+  if (stil === "station") { for (let i = 0; i < 4; i++) P(t.cx - 3 + i * 2, t.y - 1, Math.sin(T * 6 + i) > 0 ? ST.glow : ST.stuhl); }
+  if (sitzt) m.zeichne();
+  // Tisch
+  R(t.x + 1, t.y + 15.5, t.w - 2, 1, "rgba(0,0,0,.25)");
+  R(t.x, t.y, t.w, 3, ST.tisch); R(t.x, t.y, t.w, .5, ST.tischH); R(t.x, t.y + 2.5, t.w, .5, "rgba(0,0,0,.18)"); R(t.x, t.y + 3, t.w, 9, ST.tischV);
+  R(t.x + .5, t.y + 3.5, t.w - 1, .5, "rgba(255,255,255,.12)"); R(t.x, t.y + 11.5, t.w, .5, "rgba(0,0,0,.25)");
+  R(t.x + 2, t.y + 12, 2, 4, ST.bein); R(t.x + t.w - 4, t.y + 12, 2, 4, ST.bein); R(t.x + 2, t.y + 12, .5, 4, "rgba(255,255,255,.15)"); R(t.x + t.w - 4, t.y + 12, .5, 4, "rgba(255,255,255,.15)");
+  // Bildschirm (Rückseite)
+  const mx = t.x + 2, schreibt = sitzt && m.pose() === "type";
+  if (stil === "beisl") { for (let x = t.x; x < t.x + t.w; x += 2) R(x, t.y, Math.min(2, t.x + t.w - x), 2.5, ((x - t.x) / 2) % 2 ? "#f8f9fa" : "#c92a2a"); R(t.x, t.y + 2.5, t.w, .5, "rgba(0,0,0,.2)"); }
+  if (schreibt && T >= spezial.stromBis && Math.floor(T * 7 + t.deko) % 3) { R(mx - 1, t.y - 11, 14, 1, ST.glow); R(mx - 1, t.y - 10, 1, 8, ST.glow); R(mx + 12, t.y - 10, 1, 8, ST.glow); }
+  if (m && m.daten.zustand === "problem") { R(mx - 1, t.y - 11, 14, 1, "#e03131"); }
+  R(mx, t.y - 10, 12, 9, "#2b2b33"); R(mx + 4, t.y - 1, 4, 1, "#2b2b33"); R(mx + 3, t.y - .5, 6, .5, "#1b1b22");
+  R(mx, t.y - 10, 12, .5, "#4a4a55"); R(mx, t.y - 10, .5, 9, "#3c3c46"); R(mx + 3, t.y - 8, 6, .5, "#3a3a44"); R(mx + 3, t.y - 7, 6, .5, "#3a3a44");
+  R(mx + 9.5, t.y - 3, 1, 1, m && m.daten.zustand === "problem" ? "#e03131" : "#51cf66");
+  // Kleinkram
+  if (t.deko % 3 === 0) { R(t.x + t.w - 13, t.y - 3, 3, 3, "#f8f9fa"); P(t.x + t.w - 10, t.y - 2, "#f8f9fa"); }
+  if (t.deko % 4 === 1) { R(t.x + t.w - 6, t.y - 2, 4, 2, "#8d5524"); R(t.x + t.w - 7, t.y - 6, 6, 4, "#40c057"); }
+  if (m && m.daten.rolle === "design") { const px = t.x + t.w - 12; R(px, t.y - 2, 9, 2, "#f1e3c8"); ["#e03131", "#fab005", "#1971c2", "#2f9e44"].forEach((c, i) => P(px + 1 + i * 2, t.y - 1.5, c)); R(px + 4, t.y - 6, .5, 4, "#e64980");
+    const n = Math.min(4, m.daten.auftraege.filter(a => !a.fertig).length); for (let i = 0; i < n; i++) R(px - 6, t.y - 2 - i * 1.5, 5, 1.5, i % 2 ? "#ffe066" : "#ffd43b"); }
+  if (m && m.daten.rolle === "hr") { const px = t.x + t.w - 12; ["#1971c2", "#f08c00", "#2f9e44"].forEach((c, i) => R(px, t.y - 2 - i * 1.5, 9, 1.5, c)); R(px + 3, t.y - 5, 3, .5, "#f8f9fa");
+    const n = Math.min(4, m.daten.auftraege.filter(a => !a.fertig).length); for (let i = 0; i < n; i++) R(px - 6, t.y - 2 - i * 1.5, 5, 1.5, i % 2 ? "#f1f3f5" : "#dee2e6"); }
+  if (m === clawdi && aktuelleDaten) { const n = Math.min(6, aktuelleDaten.claude.filter(a => !a.fertig).length); for (let i = 0; i < n; i++) R(t.x + t.w - 15, t.y - 2 - i * 2, 8, 2, i % 2 ? "#f1f3f5" : "#dee2e6"); }
+  if (FEST.halloween && t.deko % 2) { R(t.x + t.w - 8, t.y - 5, 6, 5, "#f76707"); P(t.x + t.w - 6, t.y - 6, "#2f9e44"); P(t.x + t.w - 7, t.y - 4, DUNKEL); P(t.x + t.w - 4, t.y - 4, DUNKEL); }
+  if (t.geschenk || (FEST.weihnachten && t.deko % 2)) { const gx = t.x + t.w - 17; R(gx, t.y - 5, 6, 5, "#e03131"); R(gx + 2, t.y - 5, 2, 5, "#ffd43b"); R(gx, t.y - 3, 6, 1, "#ffd43b"); }
+  if (m && m.geburtstag) {
+    R(t.x + t.w - 9, t.y - 4, 7, 4, "#f8f9fa"); R(t.x + t.w - 9, t.y - 2, 7, 1, "#f783ac"); P(t.x + t.w - 6, t.y - 6, "#ffd43b"); P(t.x + t.w - 6, t.y - 5, "#e9ecef");
+    for (let i = 0; i < 3; i++) { const bx = t.x + t.w - 16 + i * 5, by = t.y - 30 + Math.round(Math.sin(T * 2 + i) * 1.5); R(bx, by, 4, 5, ["#ff6b6b", "#74c0fc", "#ffd43b"][i]); R(bx + 2, by + 5, 1, 30 - 5 - 6 - 0 + 0, "#adb5bd"); }
+  }
+  if (m && m.daten.zustand === "bald") { R(t.x + 1, t.y - 9, 15, 7, "#fff3bf"); txt(S.canvas.soon, t.x + 1, t.y - 8, "#e8590c"); }
+  if (t.katze) katze.zeichne();
+  // Namensschild
+  if (m) { // Namensschild mit Projektname
+    const projekt = m === clawdi ? S.canvas.plate_claude : m.daten.rolle === "design" ? S.canvas.plate_design : m.daten.rolle === "hr" ? S.canvas.plate_hr : m.daten.name, nw = txtW(m.L.name), pw = txtW(projekt, .5), bw = Math.min(t.w + 6, Math.max(nw, pw) + 4);
+    const bx = t.cx - bw / 2, schrift = stil === "neon" ? "#5ef1ff" : DUNKEL;
+    R(bx, t.y + 4, bw, 10, ST.schild); U(bx, t.y + 4, bw, 10, "rgba(0,0,0,.35)"); R(bx, t.y + 4, bw, .5, "rgba(255,255,255,.4)");
+    txt(m.L.name, t.cx - nw / 2, t.y + 5, schrift);
+    txt(projekt, t.cx - pw / 2, t.y + 11, stil === "neon" ? "#ff8fd8" : "#6c5b4b", .5);
+  }}
+function zeichneLoungeTisch() {
+  const c = STILE[stil].tisch;
+  R(304, 114, 30, 4, c); R(304, 114, 30, 1, STILE[stil].tischH); R(306, 118, 2, 6, STILE[stil].bein); R(330, 118, 2, 6, STILE[stil].bein);
+  if (pizza && pizza.schnitzel) { R(309, 112, 14, 2, "#f8f9fa"); R(310, 110.5, 9, 2.5, "#d9902f"); R(311, 110.5, 6, .5, "#f0b85a"); R(319, 111, 2, 2, "#ffe066"); }
+  else if (pizza) { R(310, 111, 12, 3, "#d9a066"); R(311, 110, 10, 1, "#ffd43b"); P(313, 110, "#e03131"); P(318, 110, "#e03131"); }
+  if (kuchen) { R(322, 110, 8, 4, "#f8f9fa"); R(322, 112, 8, 1, "#f783ac"); P(325, 108, "#ffd43b"); P(325, 109, "#f1f3f5"); }
+}
+function zeichneTV() {
+  R(304, 162, 36, 8, STILE[stil].tischV); R(304, 162, 36, 1, STILE[stil].tischH);
+  R(308, 146, 28, 16, "#212529"); R(310, 148, 24, 12, "#1c3a5c");
+  const spielt = belegt.size && [...belegt.keys()].some(o => ORTE.sofa.includes(o));
+  if (spielt) {
+    const bx = 310 + Math.abs(((T * 20) % 44) - 22), by = 148 + Math.abs(((T * 13) % 22) - 11);
+    R(311, 149 + Math.round(Math.sin(T * 3) * 3) + 3, 1, 4, "#fff"); R(332, 149 + Math.round(Math.cos(T * 2.5) * 3) + 3, 1, 4, "#fff");
+    P(bx, by, "#ffd43b");
+  } else if (stil === "beisl") {   // Skirennen läuft immer
+    R(310, 148, 24, 12, "#a5d8ff"); for (let i = 0; i < 12; i++) R(310 + i * 2, 152 + i * .7, 2, 8 - i * .7, "#f8f9fa");
+    const sx = 312 + ((T * 6) % 20), sy = 152 + ((T * 6) % 20) * .35; R(sx, sy, 1, 2, "#e03131"); P(sx + 1, sy + 2, DUNKEL);
+    txt("SKI", 326, 149, "#c92a2a", .5);
+  } else if (stil === "station") { for (let i = 0; i < 9; i++) P(311 + (i * 7) % 22, 149 + (i * 5) % 10, Math.sin(T * 2 + i) > 0 ? "#fff" : "#4dabf7"); txt(S.canvas.star_map, 311, 157, "#74c0fc", .5); }
+  else txt("ZZZ", 316, 152, "#3b5b7c");
+}
+function zeichneSofa() {
+  const c = je("#4c6ef5", "#7b2d3a", "#7048e8", "#6b3f1d");
+  if (stil === "station") { R(298, 205, 52, 1, Math.sin(T * 3) > 0 ? "#74c0fc" : "#4dabf7"); R(300, 206, 48, .5, "#74c0fc55"); }
+  if (stil === "beisl") { R(294, 184, 60, 6, "#5a3519"); R(294, 184, 60, .5, "#8a5a34"); for (let x = 298; x < 350; x += 13) R(x, 189, 11, 4, "#2f6b3a"); }
+  R(296, 192, 56, 10, c); R(296, 192, 56, 2, "#ffffff33"); R(294, 190, 4, 14, c); R(350, 190, 4, 14, c); R(296, 202, 56, 2, "#00000055");
+}
+function zeichneKatzenkorb() { R(362, 198, 14, 4, "#a9744f"); R(363, 197, 12, 1, "#d9a066"); }
+function zeichneBaum() {
+  if (!(FEST.advent || FEST.weihnachten)) return;
+  const x = 372, y = 104;
+  R(x - 1, y - 4, 3, 4, "#8d5524");
+  for (let i = 0; i < 5; i++) R(x - 2 - i * 2, y - 8 - (4 - i) * 5, 5 + i * 4, 5, "#2b8a3e");
+  P(x, y - 34, "#ffd43b"); R(x - 1, y - 33, 3, 1, "#ffd43b");
+  for (let i = 0; i < 8; i++) P(x - 8 + (i * 5) % 17, y - 30 + i * 3, ["#e03131", "#ffd43b", "#74c0fc"][(i + Math.floor(T * 2)) % 3]);
+  if (FEST.weihnachten) { R(x - 10, y - 4, 6, 4, "#e03131"); R(x + 4, y - 5, 6, 5, "#4dabf7"); R(x + 6, y - 5, 2, 5, "#ffd43b"); }
+}
+const EIER = Array.from({ length: 7 }, (_, i) => { const r = zufall(i * 31 + 1); return { x: 20 + r() * 340, y: 70 + r() * 140, c: pick(["#ff8787", "#ffd43b", "#74c0fc", "#b197fc", "#69db7c"]) }; });
+const KONFETTI_BODEN = Array.from({ length: 80 }, (_, i) => { const r = zufall(i * 17 + 9); return { x: r() * W, y: 58 + r() * 156, c: ["#e64980", "#fab005", "#4dabf7", "#69db7c"][i % 4] }; });
+
+/* ================================================================ Mehr Leben: Beisl, Fenster-Gäste, Chill-Ecken, Spezial-Ereignisse */
+const WIRTIN = { name: S.people.landlady, art: "mensch", haut: "#f1c7a0", haar: "#a0522d", frisur: "dutt", shirt: "#2f9e44", hose: "#c92a2a" };
+const STAMMGAST_L = { name: S.people.regular, art: "mensch", haut: "#eebb99", haar: "#ced4da", frisur: "glatze", bart: 1, shirt: "#5c7c4a", hose: "#5c3a1e" };
+const KAFFEE_BEISL = S.say.coffee_beisl, BEISL_SAGT = S.say.beisl, CHEF_BEISL = S.say.boss_beisl, STAMMGAST_SAGT = S.say.regular;
+const CHATS_BEISL = S.say.chats_beisl, CHATS_STATION = S.say.chats_station;
+const spezial = { schwebeStart: 0, schwebeBis: 0, stromBis: 0, discoBis: 0, prostBis: 0, dartBis: 0, dartX: 0, dartY: 0 };
+termine.spezial = T + rnd(45, 90); termine.dart = T + rnd(20, 45); termine.fenster = T + rnd(5, 12);
+// Schwerkraft aus: alle heben richtig ab, jeder unterschiedlich hoch, und treiben hin und her
+function schwebeK() { return T >= spezial.schwebeBis ? 0 : clamp(Math.min((T - spezial.schwebeStart) / 2.5, (spezial.schwebeBis - T) / 2.5), 0, 1); }
+function schwebeY(phase) { const k = schwebeK(); return k ? -k * (12 + (phase * 7.3) % 14 + Math.sin(T * 1.3 + phase * 3) * 3) : 0; }
+function schwebeX(phase) { const k = schwebeK(); return k ? k * Math.sin(T * .7 + phase * 5) * 4 : 0; }
+// höchstens ein Ereignis alle EVENT_PAUSE Sekunden (Standard 15 Minuten)
+const EVENT_PAUSE = (Number(EINST.event_minutes) || 15) * 60;
+let eventFrei = T + rnd(60, 150);
+function darfEvent() { if (Q.has("events")) return true; if (T < eventFrei) return false; eventFrei = T + EVENT_PAUSE; return true; }
+
+/* ---------- Stammgast im Beisl */
+const stammgast = new Figur(STAMMGAST_L); stammgast.x = 368; stammgast.y = 186; stammgast.naechster = T + rnd(15, 30);
+function updateStammgast() {
+  if (stil !== "beisl") return;
+  if (T > stammgast.naechster) { stammgast.naechster = T + rnd(25, 60); stammgast.sag(pick(STAMMGAST_SAGT), 3.2); }
+  if (Math.sin(T * .15) > .3 && Math.random() < .01) zzz(stammgast.x + 3, stammgast.y - 18);
+}
+function zeichneStammgast() {
+  const schlaeft = Math.sin(T * .15) > .3 && T > stammgast.blaseBis;
+  figur(STAMMGAST_L, stammgast.x, stammgast.y, { pose: T < spezial.prostBis ? "drink" : schlaeft ? "sleep" : "drink", phase: 2, sitzt: true });
+}
+
+/* ---------- Schank im Beisl (statt Kaffee-Ecke) */
+function zeichneSchank() {
+  txt(S.canvas.bar, 288, 22, "#8a5a34");
+  R(282, 46, 36, 16, "#5a3519"); R(282, 46, 36, 2, "#c9a227"); R(282, 48, 36, .5, "#8a6d1f");
+  for (let x = 285; x < 316; x += 8) R(x, 50, 6, 10, "#4a2c17");
+  for (const x of [289, 295, 301]) { R(x, 36, 2, 10, "#d4a72c"); R(x - .5, 36, 3, 1, "#f0c94a"); R(x, 31, 2, 5, DUNKEL); R(x + 2, 42, 1, 1, "#d4a72c"); }
+  if (alle.some(m => m.tun?.art === "drink" && m.x < 310) && Math.random() < .2) teilchen(296, 44, { vy: 4, life: .4, c: "#f5b82e" });
+  for (const x of [306, 311]) { R(x, 41, 3, 5, "#f5b82e"); R(x, 41, 3, 1, "#fff"); R(x + 3, 42, .5, 2, "#fff"); }
+  // Schnapsregal
+  R(322, 26, 16, 1, "#5a3519"); R(322, 35, 16, 1, "#5a3519"); R(322, 44, 16, 1, "#5a3519");
+  [["#2f9e44", 323], ["#e8b04a", 327], ["#c92a2a", 331], ["#a5d8ff", 335]].forEach(([c, x], i) => { R(x, 30, 2, 5, c); R(x + .5, 28.5, 1, 1.5, c); R(x, 39 + (i % 2), 2, 5 - (i % 2), ["#f8f9fa", "#8d5524"][i % 2]); });
+  // Pflanze
+  R(344, 50, 8, 8, "#8d5524"); R(342, 40, 12, 10, "#2f9e44"); R(345, 36, 6, 4, "#40c057");
+  // Wurlitzer
+  R(358, 30, 20, 28, "#7a4a24"); R(360, 26, 16, 4, "#7a4a24"); R(362, 24, 12, 2, "#7a4a24");
+  for (let i = 0; i < 4; i++) R(360, 31 + i * 3, 16, 2, ["#ff6b6b", "#ffd43b", "#69db7c", "#74c0fc"][(i + Math.floor(T * 3)) % 4]);
+  R(361, 44, 14, 8, "#2b1d14"); for (let i = 0; i < 4; i++) R(362, 45 + i * 2, 12, .5, "#e8b04a");
+  if (Math.random() < .02) teilchen(368, 24, { text: "♪", vy: -8, vx: rnd(-4, 4), life: 1.5, c: "#ffd43b" });
+}
+
+/* ---------- Chill-Ecke rechts, je nach Stil */
+function zeichneChill() {
+  if (stil === "station") {
+    txt(S.canvas.chill_zone, 307, 140, "#74c0fc", .5);
+    R(356, 176, 24, 4, "#20273a"); R(356, 176, 24, .5, "#4c5a7a"); txt("HYDRO", 361, 177, "#74c0fc", .5);
+    for (let i = 0; i < 3; i++) {
+      const x = 358 + i * 7;
+      R(x, 134, 5, 42, "rgba(165,216,255,.18)"); R(x, 134, .5, 42, "rgba(255,255,255,.35)"); R(x, 140, 5, 36, "rgba(28,126,214,.35)");
+      for (let k = 0; k < 4; k++) { const y = 144 + k * 8 + i * 2; R(x + 1, y, 3, 2, k % 2 ? "#40c057" : "#69db7c"); P(x + (k % 2 ? 0 : 4), y + 1, "#2f9e44"); }
+      const by = 174 - ((T * 9 + i * 13) % 34); P(x + 2 + Math.round(Math.sin(T * 3 + i)), by, "#d0ebff");
+      R(x - .5, 132, 6, 2, "#6c7587");
+    }
+  } else if (stil === "loft") {
+    txt(S.canvas.chill, 312, 140, "#7c532b", .5);
+    R(356, 142, 24, 40, "#5c4033"); R(356, 142, 24, 1, "#7c532b");
+    for (let r = 0; r < 4; r++) {
+      R(357, 151 + r * 10, 22, 1, "#3b2a1e");
+      for (let b = 0; b < 7; b++) { const h = 6 + ((b * 7 + r * 3) % 3); R(358 + b * 3, 151 + r * 10 - h, 2.5, h, ["#c92a2a", "#1971c2", "#f08c00", "#2f9e44", "#9c36b5", "#e8b04a", "#495057"][(b + r * 2) % 7]); }
+    }
+    R(363, 134, 8, 8, "#c0623a"); R(363, 134, 8, 1, "#d9805a");                   // Monstera auf dem Regal
+    for (const [dx, dy] of [[-4, -6], [4, -8], [0, -12], [-6, -12], [6, -14]]) { R(366 + dx, 134 + dy, 6, 5, "#2b8a3e"); P(367 + dx, 136 + dy, "#5c940d"); R(368 + dx, 135 + dy, .5, 3, "#69db7c"); }
+  } else if (stil === "neon") {
+    const an = Math.sin(T * 7) > -.85;
+    txt(S.canvas.chill, 312, 140, an ? "#ff5ec7" : "#5a2350", .5);
+    R(358, 160, 6, 2, "#5c5f66"); R(359, 148, 4, 12, "rgba(255,94,199,.35)"); R(358, 146, 6, 2, "#5c5f66");          // Lavalampe
+    for (let i = 0; i < 3; i++) { const y = 150 + ((T * 3 + i * 4) % 9); R(359.5 + (i % 2), y, 2.5, 2, "#ff8fd8"); }
+    R(366, 178, 14, 8, "#7048e8"); R(367, 176, 12, 3, "#845ef7"); R(368, 177, 5, .5, "#b197fc");                    // Sitzsack
+    R(356, 186, 26, .5, an ? "#5ef1ff" : "#2c5f66");
+  } else {   // Beisl: Kachelofen mit Ofenbank, Stammtisch-Schild
+    R(358, 122, 22, 54, "#2f6b3a");
+    for (let y = 122; y < 176; y += 6) for (let x = 358; x < 380; x += 5.5) { R(x, y, 5, 5, "#3a8048"); R(x, y, 5, .5, "#5aa36a"); R(x + 2, y + 2, 1, 1, "#2f6b3a"); }
+    R(356, 120, 26, 3, "#5a3519"); R(364, 160, 10, 8, "#1b1a22"); R(365, 162, 8, 6, Math.sin(T * 9) > 0 ? "#f76707" : "#fab005");
+    if (Math.random() < .03) teilchen(369, 120, { vy: -6, life: 1.4, c: "#ced4da", s: 1 });
+    R(354, 184, 30, 3, "#6b4226"); R(354, 184, 30, .5, "#8a5a34"); R(356, 187, 2, 4, "#4a2c17"); R(380, 187, 2, 4, "#4a2c17");
+    R(318, 96, 1, 6, "#343a40"); R(305, 102, 28, 7, "#3a2210"); R(305, 102, 28, .5, "#8a5a34"); txt(S.canvas.regulars, 319 - txtW(S.canvas.regulars, .5) / 2, 104, "#e8b04a", .5);
+  }
+}
+
+/* ---------- Gäste vor den Fenstern */
+let himmel = [];
+const TIERFARBEN = ["#7fd36b", "#74c0fc", "#b197fc", "#ffa8a8"];
+function neuerFensterGast() {
+  const h = stunde(), nacht = stil === "station" || h < 6 || h >= 19.5;
+  const auswahl = {
+    station: ["ufo", "ufo", "alien", "alien", "astronaut", "komet", "komet", "tuer"],
+    loft: nacht ? ["flugzeug", "taube", "ufo"] : ["ballon", "flugzeug", "taube", "taube"],
+    neon: ["zeppelin", "ufo", "zeppelin", "drohne"],
+    beisl: nacht ? ["bim", "taube", "bim"] : ["bim", "fiaker", "taube", "bim", "fiaker"],
+  }[stil];
+  const art = pick(auswahl), f = pick(FENSTER), i = FENSTER.indexOf(f);
+  if (himmel.some(g => g.art === art)) return;
+  const g = { art, t: 0 };
+  if (art === "ufo") Object.assign(g, { x: -14, y: rnd(14, 28), v: rnd(28, 40), stopX: Math.random() < .5 ? f.x + f.w / 2 : null, kuh: 0 });
+  if (art === "alien") Object.assign(g, { f, dauer: 6.5, L: { art: "alien", haut: pick(TIERFARBEN) }, text: pick(S.say.window_alien) });
+  if (art === "astronaut") Object.assign(g, { x: -10, y: 30, v: 9 });
+  if (art === "komet") Object.assign(g, { x: rnd(20, 160), y: 8, dauer: 1 });
+  if (art === "tuer") { Object.assign(g, { dauer: 4, L: { art: "alien", haut: pick(TIERFARBEN) } }); tuerOffenBis = T + 4; }
+  if (art === "ballon") Object.assign(g, { x: -14, y: 20, v: 5, c: pick(["#e03131", "#f08c00", "#1971c2"]) });
+  if (art === "flugzeug") Object.assign(g, { x: 250, y: rnd(12, 18), v: -30, banner: tf(pick(S.say.banners), { name: EINST.name }) });
+  if (art === "taube") Object.assign(g, { f, x: f.x + rnd(10, f.w - 10), dauer: rnd(8, 14) });
+  if (art === "zeppelin") Object.assign(g, { x: -36, y: 16, v: 7, text: pick(S.say.zeppelin) });
+  if (art === "drohne") Object.assign(g, { x: 250, y: rnd(14, 26), v: -22 });
+  if (art === "bim") { Object.assign(g, { x: 250, v: -24 }); ton([[1568, .07], [1568, .09]]); }
+  if (art === "fiaker") Object.assign(g, { x: -30, v: 9 });
+  himmel.push(g);
+}
+function updateHimmel(dt) {
+  if (T > termine.fenster) { termine.fenster = T + rnd(10, 24); if (himmel.length < 2 && darfEvent()) neuerFensterGast(); }
+  if (stil === "neon" && Math.random() < dt * 1.2) himmel.push({ art: "auto", x: Math.random() < .5 ? -8 : 250, y: pick([20, 26, 31]), t: 0, c: pick(["#ff5ec7", "#5ef1ff", "#ffe066", "#69db7c"]) });
+  for (const g of himmel) {
+    g.t += dt;
+    if (g.art === "ufo") {
+      if (g.stopX !== null && Math.abs(g.x - g.stopX) < 1.5 && g.stopp === undefined) g.stopp = T + 4;
+      if (g.stopp && T < g.stopp) { g.kuh = Math.min(1, g.kuh + dt / 3.2); } else g.x += g.v * dt;
+      if (g.x > 260) g.weg = true;
+    } else if (g.art === "auto") { g.x += (g.x < 0 || g.vx > 0 ? (g.vx = 60) : (g.vx = g.vx || -60)) * dt; if (g.x > 260 || g.x < -12) g.weg = g.t > .5; }
+    else if ("v" in g) { g.x += g.v * dt; if (g.x > 270 || g.x < -70) g.weg = true; }
+    else if (g.t > g.dauer) g.weg = true;
+  }
+  himmel = himmel.filter(g => !g.weg);
+}
+function fensterClip() {
+  ctx.save(); ctx.beginPath();
+  for (const f of FENSTER) for (const [y, a, b] of fensterZeilen(f)) ctx.rect(Math.round(a * K), Math.round(y * K), Math.round((b - a) * K), K);
+  ctx.clip();
+}
+function zeichneHimmel() {   // im Fenster, wird abgeschnitten
+  fensterClip();
+  for (const g of himmel) {
+    const x = Math.round(g.x), y = Math.round(g.y);
+    if (g.art === "ufo") {
+      const wy = y + Math.round(Math.sin(T * 3) * 1);
+      if (g.stopp && T < g.stopp) { for (let k = 0; k < 14; k++) R(x - 2 - k * .3, wy + 2 + k, 5 + k * .6, 1, "rgba(255,243,191,.35)");
+        const ky = wy + 16 - g.kuh * 12; R(x - 2, ky, 5, 3, "#f8f9fa"); P(x - 1, ky + 1, DUNKEL); P(x + 1, ky, DUNKEL); R(x + 3, ky - 1, 2, 2, "#f8f9fa"); R(x - 2, ky + 3, .5, 1, "#495057"); R(x + 2, ky + 3, .5, 1, "#495057"); }
+      R(x - 3, wy - 3, 7, 3, "rgba(116,192,252,.85)"); R(x - 2, wy - 3, 2, 1, "#d0ebff");
+      R(x - 6, wy, 13, 2, "#adb5bd"); R(x - 4, wy - .5, 9, .5, "#dee2e6"); R(x - 5, wy + 2, 11, .5, "#495057");
+      for (let k = 0; k < 4; k++) P(x - 5 + k * 3, wy + 1, (Math.floor(T * 6) + k) % 2 ? "#ffd43b" : "#ff6b6b");
+    }
+    if (g.art === "alien") {
+      const f = g.f, cx = f.x + f.w / 2, auf = Math.min(1, g.t / .8, (g.dauer - g.t) / .8), hy = f.y + f.h + 2 - auf * 12;
+      kopf(g.L, cx - 4, hy, g.t > 2 && g.t < 4.5 ? "wave" : "stand", false, { phase: 1 });
+      R(cx - 8, hy + 6, 2, 3, g.L.haut); R(cx + 6, hy + 6, 2, 3, g.L.haut);
+    }
+    if (g.art === "astronaut") {
+      const ay = y + Math.round(Math.sin(T * 1.5) * 2);
+      figur({ art: "mensch", haut: "#f1f3f5", haar: "#f1f3f5", frisur: "glatze", shirt: "#f1f3f5", hose: "#dee2e6" }, x, ay, { pose: "wave", sitzt: true, phase: 3 });
+      R(x - 3, ay - 19, 6, 4, "#fab005"); R(x - 2, ay - 19, 2, 1, "#ffe066"); R(x - 6, ay - 12, 2, 4, "#adb5bd");
+    }
+    if (g.art === "komet") { const k = g.t / g.dauer, kx = g.x + k * 70, ky = g.y + k * 26; for (let i = 0; i < 8; i++) P(kx - i * 2, ky - i * .75, i < 2 ? "#fff" : i < 5 ? "#ffe066" : "#f08c00"); }
+    if (g.art === "ballon") {
+      const by = y + Math.round(Math.sin(T * .8) * 1.5);
+      for (let r = 0; r < 10; r++) { const hw = [3, 5, 6, 6, 6, 5, 4, 3, 2, 1.5][r]; for (let k = -hw; k < hw; k++) P(x + k, by + r, (Math.floor((k + 6) / 2)) % 2 ? g.c : "#fff3bf"); }
+      R(x - .5, by + 10, .5, 3, "#495057"); R(x + 1, by + 10, .5, 3, "#495057"); R(x - 1, by + 13, 3, 2, "#8d5524");
+    }
+    if (g.art === "flugzeug") {
+      R(x, y, 8, 2, "#f1f3f5"); R(x + 5, y - 2, 2, 2, "#f1f3f5"); P(x - 1, y + 1, "#adb5bd"); P(x + 2, y + 2, "#adb5bd");
+      if (Math.floor(T * 3) % 2) P(x + 6, y - 2, "#ff6b6b");
+      const bw = txtW(g.banner, .5) + 3; R(x + 10, y, 4, .5, "#868e96"); R(x + 14, y - 1, bw, 4, "#fff3bf"); txt(g.banner, x + 15.5, y - .5, "#c92a2a", .5);
+    }
+    if (g.art === "zeppelin") {
+      R(x, y, 30, 8, "#868e96"); R(x + 2, y - 1, 26, 1, "#868e96"); R(x + 2, y + 8, 26, 1, "#868e96"); R(x - 2, y + 2, 2, 4, "#5c5f66"); R(x + 2, y, 24, .5, "#adb5bd");
+      R(x + 4, y + 2, 22, 4, "#120e22"); const tx = g.text.repeat(3), o = Math.floor(T * 4) % g.text.length;
+      ctx.save(); ctx.beginPath(); ctx.rect(Math.round((x + 4) * K), Math.round((y + 2) * K), 22 * K, 4 * K); ctx.clip();
+      txt(tx.slice(o, o + 20), x + 5 - (T * 8 % 2), y + 2.5, "#5ef1ff", .5); ctx.restore();
+      R(x + 12, y + 9, 6, 2, "#495057");
+    }
+    if (g.art === "drohne") { R(x - 3, y, 7, 1.5, "#343a40"); R(x - 5, y - 1, 3, .5, Math.floor(T * 20) % 2 ? "#adb5bd" : "#495057"); R(x + 3, y - 1, 3, .5, Math.floor(T * 20) % 2 ? "#495057" : "#adb5bd"); R(x - 1, y + 2, 3, 3, "#c0823a"); P(x + 2, y, "#ff6b6b"); }
+    if (g.art === "auto") { R(x, y, 7, 2, g.c); R(x + 1, y - 1, 4, 1, "#2a2147"); P(g.vx > 0 ? x + 7 : x - 1, y + 1, "#fff3bf"); }
+    if (g.art === "bim") {
+      const by = FENSTER[0].y + FENSTER[0].h - 12;
+      R(x, by, 48, 9, "#c92a2a"); R(x, by + 5, 48, 1.5, "#f1f3f5"); R(x + 1, by - .5, 46, .5, "#a61e1e");
+      for (let k = 0; k < 7; k++) R(x + 2 + k * 6.5, by + 1.5, 4.5, 3, "#a5d8ff");
+      R(x + 20, by - 4, .5, 4, DUNKEL); R(x + 14, by - 4, 13, .5, DUNKEL); txt("D", x + 2, by + 6.5, "#1b1a22", .5);
+      R(x + 4, by + 9, 3, 1, DUNKEL); R(x + 40, by + 9, 3, 1, DUNKEL);
+    }
+    if (g.art === "fiaker") {
+      const by = FENSTER[0].y + FENSTER[0].h - 4, f = Math.floor(T * 6) % 2;
+      R(x + 18, by - 7, 9, 4, "#6b4426"); R(x + 25, by - 10, 3, 4, "#6b4426"); R(x + 27, by - 10, 1.5, 2, "#4a2c17");
+      R(x + 19, by - 3, 1, 3 - f, "#4a2c17"); R(x + 25, by - 3, 1, 3 - (1 - f), "#4a2c17");
+      R(x, by - 10, 14, 7, "#1b1a22"); R(x + 1, by - 9, 5, 3, "#a5d8ff"); R(x + 8, by - 13, 5, 3, "#1b1a22"); R(x + 9, by - 16, 3, 3, "#f1c7a0"); R(x + 8, by - 18, 5, 2, "#1b1a22");
+      R(x + 2, by - 3, 3, 3, "#495057"); R(x + 10, by - 3, 3, 3, "#495057"); R(x + 13, by - 6, 6, .5, "#8d5524");
+    }
+  }
+  ctx.restore();
+  // außerhalb: Tauben auf dem Fensterbrett, Sprechblasen
+  for (const g of himmel) {
+    if (g.art === "taube") {
+      const sy = g.f.y + g.f.h + (stil === "loft" ? 2 : 1), x = g.x, flatter = g.t < .6 || g.t > g.dauer - .6;
+      const dy = flatter ? -Math.round((g.t < .6 ? .6 - g.t : g.t - g.dauer + .6) * 12) : 0, nick = Math.floor(T * 3) % 2;
+      R(x - 2, sy - 3 + dy, 5, 3, "#868e96"); R(x - 3, sy - 2 + dy, 1, 1.5, "#495057"); R(x + 2, sy - 5 + dy + nick, 2, 2, "#868e96"); P(x + 4, sy - 4 + dy + nick, "#f08c00"); R(x + 2, sy - 3 + dy, 1.5, 1, "#63e6be");
+      if (flatter) { R(x - 3, sy - 5 + dy, 3, 1, "#adb5bd"); } else { P(x - 1, sy, "#f08c00"); P(x + 1, sy, "#f08c00"); }
+      if (!flatter && Math.random() < .006) teilchen(x + 2, sy - 9, { text: S.canvas.coo, vy: -5, life: 1.4, c: "#fff", });
+    }
+    if (g.art === "alien" && g.t > 1 && g.t < g.dauer - 1) wunschBlase(g.text, g.f.x + g.f.w / 2, g.f.y + g.f.h - 12, false, 1, 0);
+  }
+}
+function zeichneTuerGast() {
+  const g = himmel.find(g => g.art === "tuer"); if (!g) return;
+  const auf = Math.min(1, g.t / .6, (g.dauer - g.t) / .6);
+  kopf(g.L, 7 + (1 - auf) * 6, 30, "stand", false, { phase: 4 });
+  if (g.t > .8 && g.t < g.dauer - .6) wunschBlase(S.say.door_alien, 14, 28, false, 1, 0);
+}
+
+/* ---------- Spezial-Ereignisse im Raum */
+function spezialLaeuft() { return T < Math.max(spezial.schwebeBis, spezial.stromBis, spezial.discoBis, spezial.prostBis); }
+function sagMehrere(texte, n = 3) {
+  const leute = alle.filter(m => m.daten.zustand !== "ruht").sort(() => Math.random() - .5).slice(0, n);
+  leute.forEach((m, i) => setTimeout(() => m.sag(pick(texte), 2.6), 300 + i * 900));
+}
+function starteSpezial(art = { station: "schwebe", loft: "strom", neon: "disco", beisl: "lokalrunde" }[stil]) {
+  if (art === "schwebe") { spezial.schwebeStart = T; spezial.schwebeBis = T + 14; sagMehrere(S.say.float);
+    setTimeout(() => { const m = pick(alle); m && m.sag(S.say.gravity_back, 2.5); }, 14600); }
+  if (art === "strom") { spezial.stromBis = T + 5; sagMehrere(S.say.blackout);
+    setTimeout(() => { const w = pick(alle); w && w.sag(S.say.power_back, 2.5); }, 5300); }
+  if (art === "disco") { spezial.discoBis = T + 9; ton([[523, .12], [659, .12], [784, .12], [659, .12], [880, .2]]); sagMehrere(S.say.disco, 4); }
+  if (art === "lokalrunde") {
+    tuerOffenBis = T + 3;
+    besucher.push(new Besucher(WIRTIN, [{ geh: { x: 150, y: 114 }, tempo: 26 }, { sag: S.say.round, warte: 2.5 },
+      { tu: () => { spezial.prostBis = T + 6; ton(TON_JUBEL); sagMehrere(S.say.prost, 5); } },
+      { warte: 3 }, { geh: ORTE.tuer, tempo: 26 }, { tu: () => { tuerOffenBis = T + 2; } }]));
+  }
+}
+function updateSpezial(dt) {
+  if (T > termine.spezial && !chefDa && !partyBei && !spezialLaeuft() && darfEvent()) { termine.spezial = T + rnd(100, 200); starteSpezial(); }
+  if (stil === "beisl" && T > termine.dart && darfEvent()) {
+    termine.dart = T + rnd(25, 60); spezial.dartBis = T + 15; spezial.dartX = Math.round(rnd(-3, 3)); spezial.dartY = Math.round(rnd(-3, 3));
+    const m = pick(alle.filter(m => m.frei && m.kannPause)); if (m) m.sag(!spezial.dartX && !spezial.dartY ? S.say.bullseye : pick(S.say.darts), 2.2);
+  }
+  if (T < spezial.schwebeBis && Math.random() < dt * 3) // Zettel, Tassen und Stifte schweben mit
+    teilchen(rnd(10, 370), rnd(70, 200), { vy: rnd(-6, -3), vx: rnd(-3, 3), life: rnd(3, 5), s: pick([1, 1.5, 2]), c: pick(["#f8f9fa", "#f1f3f5", "#8d5524", "#ffd43b", "#74c0fc"]) });
+  if (T < spezial.discoBis && Math.random() < dt * 4) teilchen(rnd(20, 360), rnd(70, 200), { text: "♪", vy: -10, life: 1.6, c: pick(["#ff5ec7", "#5ef1ff", "#ffe066"]) });
+}
+function zeichneSpezialLicht() {
+  if (T < spezial.stromBis) R(0, 0, W, H, "rgba(5,5,20,.72)");
+  if (T < spezial.schwebeBis) {
+    const an = Math.floor(T * 3) % 2; R(0, 0, W, 1.5, an ? "#e03131" : "#5c1f1f"); R(0, 0, W, H, an ? "rgba(224,49,49,.07)" : "rgba(0,0,0,0)");
+    R(30, 46, 202, 7, "#3b0d0d"); txt(S.canvas.gravity_off, 131 - txtW(S.canvas.gravity_off) / 2, 47, an ? "#ff6b6b" : "#c92a2a");
+  }
+  if (T < spezial.discoBis) {
+    R(191.5, 0, .5, 5, "#adb5bd"); R(189, 5, 6, 6, "#ced4da"); for (let i = 0; i < 6; i++) P(189 + (i * 2 + Math.floor(T * 8)) % 6, 5 + (i * 3) % 6, "#fff");
+    for (let i = 0; i < 14; i++) { const x = (i * 53 + T * 40) % W, y = 62 + (i * 37 + T * 25) % 148; R(x, y, 8, 4, ["rgba(255,94,199,.28)", "rgba(94,241,255,.28)", "rgba(255,224,102,.28)"][i % 3]); }
+  }
+}
+
+/* ================================================================ Daten, Aufgaben */
+let gesehen = new Set(JSON.parse(lies("gesehen-" + HEUTE.toDateString(), "[]")));
+let vorherFertig = null;            // key -> fertig, um Änderungen von außen (Claude-App) zu erkennen
+const selbstGehakt = new Set();     // hier im Büro abgehakt, dafür keine extra Meldung
+let laedt = false;
+async function ladeDaten(frisch = false, knopf = false) {
+  if (laedt && !knopf) return; laedt = true;
+  const nk = document.getElementById("neuKnopf"); if (knopf) nk.textContent = S.ui.loading;
+  try {
+    const r = await fetch("/api/buero" + (frisch ? "?frisch=1" : ""), { cache: "no-store" }); if (!r.ok) throw 0;
+    aktuelleDaten = await r.json();
+  } catch (e) {
+    laedt = false; if (knopf) { nk.textContent = S.ui.reload; meldung(S.msg.reload_failed, null); }
+    return;
+  } finally { laedt = false; }
+  if (knopf) nk.textContent = S.ui.reload;
+  const d = aktuelleDaten;
+  // was hat sich seit dem letzten Laden außerhalb des Büros getan?
+  const jetztFertig = new Map();
+  for (const p of d.projekte) for (const a of p.aufgaben || []) jetztFertig.set(a.key, [a.fertig, a, p.name]);
+  for (const a of [...(d.allgemein || []), ...(d.claude || [])]) jetztFertig.set(a.key, [a.fertig, a, "Claude"]);
+  const vonAussen = [];
+  if (vorherFertig) {
+    for (const [k, [f, a]] of jetztFertig) if (f && vorherFertig.get(k) === false && !selbstGehakt.has(k)) vonAussen.push(a);
+    for (const [k] of vorherFertig) if (!jetztFertig.has(k) && !selbstGehakt.has(k)) vonAussen.push(null);
+  }
+  vorherFertig = new Map([...jetztFertig].map(([k, [f]]) => [k, f]));
+  const projekte = d.projekte.slice(0, 20);
+  const sollAnzahl = projekte.length + 3;
+  if (tische.length !== sollAnzahl) { verteileTische(sollAnzahl); alle = []; }
+  const neu = [];
+  projekte.forEach((p, i) => {
+    let m = alle.find(m => m.daten.name === p.name);
+    const L = BELEGSCHAFT[p.name.toLowerCase()] || erfinde(p.name);
+    if (!m) { m = new Mitarbeiter(p, L, tische[i]); } else m.daten = p;
+    m.tisch = tische[i]; neu.push(m);
+  });
+  const cd = { name: "Claude", zustand: "laeuft", status: "", aufgaben: d.allgemein, jobs: [], claude: true };
+  clawdi = alle.find(m => m.daten.claude) || new Mitarbeiter(cd, CLAWDI, tische[projekte.length]);
+  clawdi.daten = cd; clawdi.tisch = tische[projekte.length]; neu.push(clawdi);
+  const offenMit = muster => (d.claude || []).filter(a => muster.test(a.text));
+  const dd = { name: S.panel.design_dept, rolle: "design", ziel: "Cockpit", zustand: "laeuft", status: S.panel.design_status, aufgaben: [], jobs: [], auftraege: offenMit(/^(design job|design-auftrag)/i) };
+  designer = alle.find(m => m.daten.rolle === "design") || new Mitarbeiter(dd, DESIGNERIN, tische[projekte.length + 1]);
+  designer.daten = dd; designer.tisch = tische[projekte.length + 1]; neu.push(designer);
+  const hd = { name: S.panel.hr_dept, rolle: "hr", ziel: "General", zustand: "laeuft", status: S.panel.hr_status, aufgaben: [], jobs: [], auftraege: offenMit(/^(project idea|projektidee)/i) };
+  personal = alle.find(m => m.daten.rolle === "hr") || new Mitarbeiter(hd, PERSONAL, tische[projekte.length + 2]);
+  personal.daten = hd; personal.tisch = tische[projekte.length + 2]; neu.push(personal);
+  // neue Projekte: Hilde holt den neuen Kollegen an der Tür ab
+  let bekannt = null; try { bekannt = JSON.parse(lies("bekannt", "null")); } catch (e) {}
+  if (Array.isArray(bekannt)) for (const m of neu) if (!m.daten.rolle && !m.daten.claude && !bekannt.includes(m.daten.name) && !alle.includes(m)) einstellen(m);
+  merk("bekannt", JSON.stringify(projekte.map(p => p.name)));
+  alle = neu;
+  // neue Aufgaben melden
+  const neuAuf = [];
+  for (const m of alle) for (const a of m.daten.aufgaben || []) if (!a.fertig && !gesehen.has(a.key)) { gesehen.add(a.key); neuAuf.push([m, a]); }
+  if (neuAuf.length > 2) {
+    const namen = [...new Set(neuAuf.map(([m]) => m.L.name))];
+    meldung(tf(S.msg.many_waiting, { n: neuAuf.length, names: esc(namen.join(", ")) }), null);
+  } else for (const [m, a] of neuAuf) meldung(tf(S.msg.waves_you, { name: esc(m.L.name), project: esc(a.projekt), text: esc(a.text) }), m);
+  merk("gesehen-" + HEUTE.toDateString(), JSON.stringify([...gesehen]));
+  // von außen erledigt (z.B. in der Claude-App): Figur jubelt, kurze Meldung
+  const erledigtAussen = vonAussen.filter(Boolean);
+  if (erledigtAussen.length) {
+    for (const a of erledigtAussen) { const m = alle.find(m => (m.daten.aufgaben || []).some(x => x.key === a.key)) || clawdi; if (m) { konfetti(m.x, m.y - 20, 20); m.sag(S.say.done, 2.5); } }
+    meldung(erledigtAussen.length === 1 ? tf(S.msg.done_outside_one, { text: esc(erledigtAussen[0].text) }) : tf(S.msg.done_outside_many, { n: erledigtAussen.length }), null);
+  } else if (vonAussen.length && knopf) meldung(S.msg.list_changed, null);
+  if (knopf && !neuAuf.length && !vonAussen.length) { meldung(S.msg.nothing_new, null); if (clawdi) clawdi.sag(S.say.fresh, 2.5); }
+  zeigeBanner();
+  if (offenesPanel && !panelInEingabe()) zeigePanel(offenesPanel);
+}
+function meldung(html, m) {
+  const el = document.createElement("div"); el.className = "meldung"; el.innerHTML = html;
+  el.onclick = () => { el.remove(); if (m) zeigePanel(m); };
+  document.getElementById("meldungen").appendChild(el);
+  ton(TON_AUFGABE);
+  setTimeout(() => el.remove(), 12000);
+}
+function zeigeBanner() {
+  const t = [];
+  const B = S.banner;
+  if (FEST.weihnachten) t.push(B.christmas); else if (FEST.advent) t.push(B.advent);
+  if (FEST.nikolaus) t.push(B.nicholas);
+  if (FEST.silvester) t.push(HEUTE.getMonth() === 0 ? B.new_year : B.nye);
+  if (FEST.ostern) t.push(B.easter);
+  if (FEST.fasching) t.push(B.carnival);
+  if (FEST.halloween) t.push(B.halloween);
+  if (FEST.national) t.push(B.national);
+  for (const m of alle) if (m.geburtstag) t.push(tf(B.birthday, { name: m.L.name.toUpperCase() }));
+  if (FEST.freitag) t.push(B.friday);
+  const b = document.getElementById("banner"); b.textContent = t.join("  ·  "); b.style.display = t.length ? "block" : "none";
+}
+let offenesPanel = null;
+function zeigePanel(m) {
+  offenesPanel = m;
+  const d = m.daten, L = m.L;
+  const knoepfe = a => (a.links || []).map(l => l.art === "web"
+    ? `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.name)}</a>`
+    : `<button class="lk" data-ok="${esc(a.key)}" data-i="${l.i}">📁 ${esc(l.name)}</button>`).join("");
+  const liste = (arr, leer) => arr.length ? "<ul>" + arr.map(a => `<li><input type="checkbox" data-k="${esc(a.key)}" ${a.fertig ? "checked" : ""}>
+    <span><span class="${a.fertig ? "fertig" : ""}">${m === clawdi && a.projekt ? "<b>" + esc(a.projekt) + ":</b> " : ""}${esc(a.text)}${a.spaet ? ' <span class="spaet">' + S.panel.overdue + '</span>' : ""}</span>
+    ${a.links && a.links.length ? `<span class="lks">${knoepfe(a)}</span>` : ""}
+    ${a.frage && !a.fertig ? `<form class="antwort" data-k="${esc(a.key)}" data-frage="${esc(a.text)}"><input type="text" placeholder="${esc(S.panel.answer_ph)}" required><button class="px">${S.panel.answer}</button></form>` : ""}
+    </span></li>`).join("") + "</ul>" : `<p class="leer">${leer}</p>`;
+  let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
+    <div class="zeile">${S.panel.department}: <b>${esc(m === clawdi ? S.panel.claude_todos : d.name)}</b> · ${S.panel.birthday}: ${gbText(L)}${m.geburtstag ? " 🎂 " + S.panel.today : ""}</div>
+    ${d.status ? `<div class="zeile">${esc(d.status)}</div>` : ""}`;
+  if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none)) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
+  else if (d.rolle === "hr") {
+    html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none)) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
+    html += `<h3>${S.panel.hr_team}</h3><ul>` + alle.map(x => `<li><span>${esc(x.L.name)} <span class="leer">(${esc(ARTNAME[x.L.art] || "")}) · ${esc(x === clawdi ? S.panel.claude_todos : x.daten.name)} · ${S.panel.birthday} ${gbText(x.L)}</span></span></li>`).join("") + "</ul>";
+  }
+  else html += `<h3>${S.panel.for_you}</h3>` + liste(d.aufgaben || [], esc(tf(S.panel.nothing, { name: L.name })));
+  if (m === clawdi && aktuelleDaten) html += `<h3>${S.panel.for_claude}</h3>` + liste(aktuelleDaten.claude, esc(S.panel.claude_none)) +
+    (aktuelleDaten.claude.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.claude_hint)}</p>` : "");
+  if ((d.jobs || []).length) html += `<h3>${S.panel.runs}</h3><ul>` + d.jobs.map(j => `<li><span class="punkt" style="background:${{ gruen: "#2f9e44", rot: "#e03131", gelb: "#fab005", grau: "#adb5bd" }[j.status]}"></span><span>${esc(j.name)}<br><span class="leer">${esc(j.info)}${j.naechst ? " · " + S.panel.next_time + " " + esc(j.naechst) : ""}</span></span></li>`).join("") + "</ul>";
+  if (d.notiz) html += `<h3>${S.panel.note}</h3><p class="leer">${esc(d.notiz)}</p>`;
+  if (d.rolle === "design") html += `<h3>${esc(tf(S.panel.design_new, { name: L.name }))}</h3>
+    <form id="nachricht" class="nachricht"><select name="art">${S.panel.design_kinds.map(o => `<option>${esc(o)}</option>`).join("")}</select>
+    <input type="text" name="text" placeholder="${esc(S.panel.design_ph)}" required>
+    <button class="px">${S.panel.design_send}</button></form>
+    <p class="leer">${esc(S.panel.design_info)}</p>`;
+  else if (d.rolle === "hr") html += `<h3>${S.panel.hr_new}</h3>
+    <form id="nachricht" class="nachricht"><input type="text" name="name" placeholder="${esc(S.panel.hr_name_ph)}" required style="flex:0 1 150px;min-width:120px">
+    <input type="text" name="text" placeholder="${esc(S.panel.hr_text_ph)}" required>
+    <button class="px">${S.panel.hr_send}</button></form>
+    <p class="leer">${esc(S.panel.hr_info)}</p>`;
+  else html += `<h3>${esc(tf(S.panel.message_to, { name: L.name }))}</h3>
+    <form id="nachricht" class="nachricht"><select name="art">${S.panel.kinds.map(o => `<option>${esc(o)}</option>`).join("")}</select>
+    <input type="text" name="text" placeholder="${esc(m === clawdi ? S.panel.msg_ph_claude : S.panel.msg_ph)}" required>
+    <button class="px">${S.panel.send}</button></form>
+    <p class="leer">${esc(tf(S.panel.carries, { name: L.name, project: m === clawdi ? "" : tf(S.panel.carries_project, { project: d.name }) }))}</p>`;
+  const box = document.getElementById("panelBox"); box.innerHTML = html;
+  document.getElementById("panel").style.display = "flex";
+  document.getElementById("zu").onclick = schliessePanel;
+  box.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => hake(cb, m));
+  box.querySelectorAll("button[data-ok]").forEach(b => b.onclick = async () => {
+    const r = await fetch("/oeffne", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "k=" + encodeURIComponent(b.dataset.ok) + "&i=" + b.dataset.i }).catch(() => null);
+    if (!r || !r.ok) alert(S.msg.folder_missing);
+  });
+  box.querySelectorAll("form.antwort").forEach(fo => fo.onsubmit = async ev => {
+    ev.preventDefault(); const t = fo.querySelector("input").value.trim(); if (!t) return;
+    if (await anClaude(m, tf(S.panel.prefix_answer, { question: fo.dataset.frage, text: t }))) {
+      const cb = box.querySelector(`input[type=checkbox][data-k="${CSS.escape(fo.dataset.k)}"]`); if (cb) { cb.checked = true; hake(cb, m); }
+    }
+  });
+  document.getElementById("nachricht").onsubmit = async ev => {
+    ev.preventDefault(); const fo = ev.target, t = fo.text.value.trim(); if (!t) return;
+    const text = d.rolle === "design" ? tf(S.panel.prefix_design, { kind: fo.art.value, text: t }) : d.rolle === "hr" ? tf(S.panel.prefix_idea, { name: fo.name.value.trim(), text: t }) : tf(S.panel.prefix_msg, { kind: fo.art.value, text: t });
+    if (await anClaude(m, text)) { fo.text.value = ""; schliessePanel(); }
+  };
+}
+function panelInEingabe() {
+  const box = document.getElementById("panelBox");
+  return [...box.querySelectorAll("input[type=text]")].some(i => i.value) || box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+}
+async function anClaude(m, text) {
+  const projekt = m === clawdi ? "General" : m.daten.ziel || m.daten.name;
+  const body = new URLSearchParams({ wann: "heute", projekt, text, wer: "claude", antwort: "kurz" }).toString();
+  const r = await fetch("/neu", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }).catch(() => null);
+  if (!r || !r.ok) { alert(S.msg.save_failed); return false; }
+  meldung(tf(S.msg.passed_on, { name: esc(m.L.name) }), null);
+  ton(TON_MUENZE);
+  m.bote();
+  setTimeout(ladeDaten, 400);
+  return true;
+}
+function schliessePanel() { offenesPanel = null; document.getElementById("panel").style.display = "none"; }
+document.getElementById("panel").addEventListener("click", e => { if (e.target.id === "panel") schliessePanel(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") schliessePanel(); });
+async function hake(cb, m) {
+  try {
+    const r = await fetch("/haken", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "k=" + encodeURIComponent(cb.dataset.k) + "&v=" + (cb.checked ? 1 : 0) });
+    if (!r.ok) throw 0;
+  } catch (e) { cb.checked = !cb.checked; alert(S.msg.tick_failed); return; }
+  selbstGehakt.add(cb.dataset.k);
+  for (const a of [...(m.daten.aufgaben || []), ...(aktuelleDaten?.claude || [])]) if (a.key === cb.dataset.k) a.fertig = cb.checked;
+  if (cb.checked) { konfetti(m.x, m.y - 20); muenze(m.x, m.y - 26); ton(TON_MUENZE); setTimeout(() => ton(TON_JUBEL), 250); if (!m.offen) m.sag(S.say.done_yay, 2.5); }
+  zeigePanel(m);
+  setTimeout(ladeDaten, 400);
+}
+
+/* ================================================================ Ton */
+let ac = null, tonAn = lies("ton", "1") === "1";
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state === "suspended") ac.resume(); return ac; }
+function ton(noten) {
+  if (!tonAn) return; const a = audio(); if (!a || a.state !== "running") return;
+  let t = a.currentTime;
+  for (const [f, d] of noten) { const o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f;
+    g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d); t += d * .85; }
+}
+const TON_AUFGABE = [[880, .1], [1318, .16]], TON_MUENZE = [[988, .07], [1319, .28]], TON_JUBEL = [[523, .09], [659, .09], [784, .09], [1047, .22]];
+document.addEventListener("pointerdown", () => audio(), { once: true });
+
+/* ================================================================ Knöpfe, Größe, Klicks */
+const stilWahl = document.getElementById("stilWahl"), sprachWahl = document.getElementById("sprachWahl"), tonKnopf = document.getElementById("tonKnopf");
+document.getElementById("titel").textContent = S.ui.title;
+document.getElementById("neuKnopf").textContent = S.ui.reload; document.getElementById("neuKnopf").title = S.ui.reload_tip;
+document.getElementById("uebersichtLink").textContent = S.ui.overview;
+stilWahl.title = S.ui.office_tip; tonKnopf.title = S.ui.sound_tip; sprachWahl.title = S.ui.language_tip;
+stilWahl.innerHTML = Object.keys(STILE).map(k => `<option value="${k}">${esc(S.ui.office)}: ${esc(STILE[k].name.toUpperCase())}</option>`).join("");
+// Sprach-Auswahl nur, wenn es mehr als eine Sprache gibt
+sprachWahl.innerHTML = EINST.sprachen.map(([k, n]) => `<option value="${esc(k)}"${k === EINST.sprache ? " selected" : ""}>${esc(n.toUpperCase())}</option>`).join("");
+sprachWahl.style.display = EINST.sprachen.length > 1 ? "" : "none";
+sprachWahl.onchange = async () => { await fetch("/einstellung", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "sprache=" + encodeURIComponent(sprachWahl.value) }).catch(() => null); location.reload(); };
+function knoepfe() { stilWahl.value = stil; tonKnopf.textContent = S.ui.sound + ": " + (tonAn ? S.ui.on : S.ui.off); }
+stilWahl.onchange = () => { stil = stilWahl.value; merk("stil", stil); himmel = []; baueHintergrund(); knoepfe(); stilWahl.blur(); };
+tonKnopf.onclick = () => { tonAn = !tonAn; merk("ton", tonAn ? "1" : "0"); knoepfe(); if (tonAn) { audio(); setTimeout(() => ton(TON_MUENZE), 50); } };
+function groesse() {
+  const b = innerWidth - 16, h = innerHeight - 52;
+  let s = Math.min(b / W, h / H); if (s >= 1) s = Math.floor(s);
+  cv.style.width = W * s + "px"; cv.style.height = H * s + "px";
+  const neuK = Math.max(FEIN, Math.round(s * (window.devicePixelRatio || 1)));
+  if (neuK !== K || cv.width !== W * neuK) { K = neuK; cv.width = W * K; cv.height = H * K; baueHintergrund(); }
+}
+addEventListener("resize", groesse);
+function treffer(e) {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  let best = null;
+  for (const m of [...alle, ...besucher]) if (x >= m.x - 7 && x <= m.x + 7 && y >= m.y - 24 && y <= m.y + 1 && (!best || m.y > best.y)) best = m;
+  for (const t of [katze, hund]) if (Math.abs(x - t.x) < 8 && y > t.y - 10 && y < t.y + 2) return t;
+  if (stil === "beisl" && Math.abs(x - stammgast.x) < 7 && y > stammgast.y - 22 && y < stammgast.y + 2) return stammgast;
+  if (best) return best;
+  // Tisch, PC oder Namensschild angeklickt: gehört zum Mitarbeiter dieses Tisches, egal wo er gerade ist
+  for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - 14 && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
+  return null;
+}
+let hoverTisch = null;
+cv.addEventListener("mousemove", e => {
+  const m = treffer(e); cv.style.cursor = m ? "pointer" : "default";
+  hoverTisch = m instanceof Mitarbeiter ? m.tisch : null;
+});
+cv.addEventListener("mouseleave", () => { hoverTisch = null; });
+cv.addEventListener("click", e => {
+  const m = treffer(e); if (!m) return;
+  if (m instanceof Mitarbeiter) return zeigePanel(m);
+  if (m === katze) { teilchen(m.x, m.y - 12, { text: S.canvas.meow, vy: -8, life: 1.5, c: "#fff" }); return; }
+  if (m === hund) { for (let i = 0; i < 3; i++) herz(m.x + rnd(-3, 3), m.y - 10); return; }
+  if (m === stammgast) { m.sag(pick(STAMMGAST_SAGT), 3); return; }
+  if (m.istChef) m.sag(stil === "beisl" ? S.say.boss_click_beisl : S.say.boss_click, 2);
+  else m.sag(m.L === PIZZABOTE ? S.say.pizza_click : m.L === WIRTIN ? S.say.landlady_click : S.say.hohoho, 2);
+});
+
+/* ================================================================ Hauptschleife */
+let letzte = performance.now();
+function schritt(jetzt) {
+  const dt = Math.min(.1, (jetzt - letzte) / 1000); letzte = jetzt; T += dt;
+  for (const m of alle) m.update(dt);
+  for (const b of besucher) b.update(dt);
+  katze.update(dt); hund.update(dt);
+  updateChats(); ereignisse(); updateHimmel(dt); updateSpezial(dt); updateStammgast();
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(hintergrund, 0, 0);
+  zeichneFenster(); zeichneWandDeko(); zeichneTuerGast();
+  if (FEST.fasching) for (const k of KONFETTI_BODEN) P(k.x, k.y, k.c);
+  if (FEST.ostern) for (const e of EIER) { R(e.x, e.y - 3, 3, 4, e.c); P(e.x + 1, e.y - 4, e.c); R(e.x, e.y - 2, 3, 1, "#fff"); }
+  // Tiefen-Sortierung
+  const dinge = [];
+  tische.forEach((t, i) => { const m = alle.find(m => m.tisch === t); dinge.push({ z: t.y + 14, f: () => zeichneTisch(t, m) }); });
+  for (const m of alle) if (!(m.imSitz && !m.weg.length)) dinge.push({ z: m.y, f: () => m.zeichne() });
+  for (const b of besucher) dinge.push({ z: b.y, f: () => b.zeichne() });
+  for (const t of [katze, hund]) if (!(t === katze && katze.aufTisch)) dinge.push({ z: t.y, f: () => t.zeichne() });
+  dinge.push({ z: 63, f: () => zeichneDrucker() }, { z: 62, f: zeichneKaffee }, { z: 124, f: zeichneLoungeTisch },
+    { z: 170, f: zeichneTV }, { z: 205, f: zeichneSofa }, { z: 202, f: zeichneKatzenkorb }, { z: 104, f: zeichneBaum }, { z: 178, f: zeichneChill });
+  if (stil === "beisl") dinge.push({ z: 188, f: zeichneStammgast });
+  dinge.sort((a, b) => a.z - b.z).forEach(d => d.f());
+  if (FEST.halloween) R(0, 0, W, H, "rgba(30,0,50,.22)");
+  if (stil === "neon") R(0, 0, W, H, "rgba(40,0,60,.08)");
+  zeichneSpezialLicht();
+  zeichnePartikel(dt);
+  for (const m of [...alle, ...besucher]) m.zeichneBlase();
+  if (stil === "beisl") stammgast.zeichneBlase();
+  zeichneBlasen();
+  requestAnimationFrame(schritt);
+}
+function uhrLeiste() {
+  const n = new Date();
+  document.getElementById("uhr").textContent = `${S.ui.weekdays_short[HEUTE.getDay()]} ${HEUTE.getDate()}.${HEUTE.getMonth() + 1}. ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+}
+baueHintergrund(); knoepfe(); groesse(); uhrLeiste();
+verteileTische(14);
+ladeDaten();
+setInterval(() => ladeDaten(), 15000); setInterval(uhrLeiste, 15000);
+document.getElementById("neuKnopf").onclick = () => ladeDaten(true, true);
+// zurück ins Fenster (z.B. aus der Claude-App): sofort frisch einlesen
+let zuletztFokus = 0;
+function beiRueckkehr() { if (document.visibilityState === "visible" && Date.now() - zuletztFokus > 5000) { zuletztFokus = Date.now(); ladeDaten(true); } }
+document.addEventListener("visibilitychange", beiRueckkehr); addEventListener("focus", beiRueckkehr);
+// neuer Tag: Seite neu laden, damit Feste und Geburtstage stimmen
+setInterval(() => { if (new Date().toDateString() !== HEUTE.toDateString() && !Q.get("datum")) location.reload(); }, 60000);
+requestAnimationFrame(schritt);
+</script>
+</body>
+</html>
