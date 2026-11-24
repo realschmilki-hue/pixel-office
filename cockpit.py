@@ -495,7 +495,30 @@ def hole_vom_minipc() -> bool:
             alles_ok = alles_ok and r.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             alles_ok = False
+        uebernimm_eingang(Path(hier) / "eingang.txt")
     return alles_ok
+
+
+def uebernimm_eingang(eingang: Path) -> int:
+    """Neue Zeilen aus einer abgeholten eingang.txt einmalig ans Ende von aufgaben.txt hängen.
+    Was schon übernommen wurde, steht in eingang-uebernommen.txt (so kommt nichts Abgehaktes zurück)."""
+    if not eingang.exists():
+        return 0
+    gemerkt = HIER / "eingang-uebernommen.txt"
+    try:
+        schon = set(gemerkt.read_text(encoding="utf-8").splitlines())
+    except OSError:
+        schon = set()
+    neu = [z.strip() for z in eingang.read_text(encoding="utf-8-sig").splitlines()
+           if z.strip() and not z.startswith("#") and z.strip() not in schon]
+    if not neu:
+        return 0
+    text = AUFGABEN.read_text(encoding="utf-8-sig") if AUFGABEN.exists() else ""
+    with AUFGABEN.open("a", encoding="utf-8") as f:
+        f.write(("" if not text or text.endswith("\n") else "\n") + "\n".join(neu) + "\n")
+    with gemerkt.open("a", encoding="utf-8") as f:
+        f.write("\n".join(neu) + "\n")
+    return len(neu)
 
 
 def sync_im_hintergrund() -> None:
