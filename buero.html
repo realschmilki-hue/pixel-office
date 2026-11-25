@@ -456,6 +456,7 @@ function figur(L, x, y, o = {}) {
   let zit = 0; if (p === "panic") zit = Math.round(Math.sin(t * 40));
   hx += zit;
   if (!o.sitzt) { R(x - 4, boden - .5, 8, 1, "rgba(0,0,0,.22)"); R(x - 3, boden, 6, .5, "rgba(0,0,0,.15)"); }
+  if (art === "mopp") return zeichneMopp(x, y, t, p === "walk");
   // Beine
   let l1 = 0, l2 = 0;
   if (p === "walk") { const f = Math.floor(t * 8) % 2; l1 = f ? -1 : 0; l2 = f ? 0 : -1; }
@@ -491,6 +492,21 @@ function figur(L, x, y, o = {}) {
   else if (p === "play") { R(ax1 + 1, y - 12, 2, 4, korper); R(ax2 - 1, y - 12, 2, 4, korper); }
   else { const s = p === "walk" ? (Math.floor(t * 8) % 2 ? 1 : -1) : 0; armRunter(ax1, s); armRunter(ax2, -s); }
   kopf(L, hx, hy, p, zurueck, o);
+}
+// Moppi: Stiel mit Gesicht oben, blaue Klammer, Fransen, die beim Wischen hin und her schwingen
+function zeichneMopp(x, y, t, geht) {
+  const sw = Math.sin(t * (geht ? 11 : 2.5)) * (geht ? 2.2 : .8);
+  R(x - .5, y - 23, 1.5, 14, "#c0823a"); R(x - .5, y - 23, .5, 14, "#e0a35c");
+  R(x - 3.5, y - 29, 7, 6, "#f1c27d"); U(x - 3.5, y - 29, 7, 6); R(x - 3, y - 28.5, 2, .5, "rgba(255,255,255,.4)");
+  const zu = Math.sin(T * 1.3 + 2) > .985;
+  if (zu) { R(x - 2, y - 26.5, 1.5, .5, DUNKEL); R(x + .5, y - 26.5, 1.5, .5, DUNKEL); }
+  else { R(x - 2, y - 27, 1, 1.5, DUNKEL); R(x + 1, y - 27, 1, 1.5, DUNKEL); P(x - 2, y - 27, "#fff"); P(x + 1, y - 27, "#fff"); }
+  R(x - 1, y - 24.5, 2, .5, "#a33"); R(x - 3, y - 25, 1, .5, "rgba(255,110,130,.55)"); R(x + 2, y - 25, 1, .5, "rgba(255,110,130,.55)");
+  R(x - 4.5, y - 10, 9, 2.5, "#1971c2"); R(x - 4.5, y - 10, 9, .5, "#4dabf7"); U(x - 4.5, y - 10, 9, 2.5);
+  for (let i = 0; i < 10; i++) {
+    const fx = x - 4.5 + i * .9, c = i % 2 ? "#f1f3f5" : "#ced4da", v = sw * (.5 + (i % 3) * .25) * (i % 2 ? 1 : .8);
+    R(fx, y - 7.5, .9, 2.5, c); R(fx + v * .45, y - 5, .9, 2.5, c); R(fx + v, y - 2.5, .9, 2.5 + (i % 3 === 1 ? .5 : 0), c);
+  }
 }
 function kopf(L, hx, hy, p, zurueck, o) {
   const art = L.art, auge = DUNKEL;
@@ -1174,6 +1190,33 @@ function zeichneStammgast() {
   figur(STAMMGAST_L, stammgast.x, stammgast.y, { pose: T < spezial.prostBis ? "drink" : schlaeft ? "sleep" : "drink", phase: 2, sitzt: true });
 }
 
+/* ---------- Putzkraft Moppi */
+class Putzkraft extends Figur {
+  constructor() { super({ name: S.people.cleaner, art: "mopp", gb: "1.5" }); this.x = 240; this.y = 194; this.naechst = T + 3; this.schild = null; this.turbo = 0; }
+  update(dt) {
+    const turbo = T < this.turbo;
+    if (this.laufe(dt)) {
+      if (Math.random() < dt * (turbo ? 25 : 4)) teilchen(this.x + rnd(-4, 4), this.y - 1, { vy: -3, vx: rnd(-3, 3), life: .8, c: pick(["#a5d8ff", "#d0ebff", "#ffffff"]) });
+      return;
+    }
+    if (T < this.naechst) return;
+    this.naechst = T + (turbo ? 0 : rnd(4, 12));
+    if (!turbo && Math.random() < .25) this.schild = { x: Math.round(this.x + 7), y: Math.round(this.y), bis: T + 12 };
+    if (!turbo && Math.random() < .3) this.sag(pick(S.say.cleaner), 2.5);
+    const ziel = Math.random() < .55 ? { x: rnd(14, 246), y: pick(GAENGE) } : { x: FLUR_X, y: rnd(72, 204) };
+    this.geheZu(ziel, null, turbo ? 70 : 12);
+  }
+  zeichne() {
+    if (this.schild && T < this.schild.bis) {   // gelbes Warnschild "Rutschgefahr"
+      const { x, y } = this.schild;
+      R(x - 2.5, y - 7, 5, 7, "#ffd43b"); R(x - 2, y - 7.5, 4, .5, "#ffd43b"); R(x - 2.5, y - .5, 5, .5, "#e8a800");
+      R(x - .5, y - 6, 1, 2.5, DUNKEL); P(x - .5, y - 2.5, DUNKEL); U(x - 2.5, y - 7, 5, 7, "rgba(0,0,0,.4)");
+    }
+    figur(this.L, this.x, this.y, { pose: this.weg.length ? "walk" : "stand", phase: this.phase });
+  }
+}
+const putz = new Putzkraft();
+
 /* ---------- Schank im Beisl (statt Kaffee-Ecke) */
 function zeichneSchank() {
   txt(S.canvas.bar, 288, 22, "#8a5a34");
@@ -1513,7 +1556,44 @@ function autoHinweis(a) {
 const WANN_DE = { "täglich": "daily", "taeglich": "daily", "werktags": "weekdays", montag: "monday", dienstag: "tuesday", mittwoch: "wednesday",
   donnerstag: "thursday", freitag: "friday", samstag: "saturday", sonntag: "sunday" };
 function wannText(w) { return String(w).split(",").map(t => { t = t.trim().toLowerCase(); t = WANN_DE[t] || t; return S.panel.when[t] || t; }).join(", "); }
+function zeigePutzPanel() {
+  offenesPanel = putz;
+  const P = S.panel, pd = (aktuelleDaten && aktuelleDaten.putz) || { ordner: [], archive: [], haupt: "", naechstes_archiv: "" };
+  let html = `<button class="px zu" id="zu">X</button><h2>${esc(putz.L.name)}<small>${esc(ARTNAME.mopp || "")}</small></h2>
+    <div class="zeile">${P.department}: <b>${esc(P.cleaner_dept)}</b></div><div class="zeile">${esc(P.cleaner_status)}</div>
+    <h3>${P.done_folders}</h3>` + (pd.ordner.length ? "<ul>" + pd.ordner.map((o, i) => `<li><span style="flex:1"><b>${esc(o.projekt)}</b><br>
+      <span class="leer">${esc(o.pfad)} · ${o.da ? esc(tf(P.files, { n: o.dateien, mb: o.mb })) : esc(P.folder_missing)}</span></span>
+      <button class="lk" data-putz="${i}">📁 ${P.open}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(P.no_done_folders)}</p>`) +
+    `<h3>${P.main_folder}</h3><p class="leer">${esc(pd.haupt)}</p>
+    <span class="lks"><button class="lk" data-putz="haupt">📁 ${P.open}</button><button class="lk" data-putz="archiv">🗜 ${P.archives}</button></span>
+    <p class="leer">${esc(tf(P.next_archive, { date: pd.naechstes_archiv }))}${pd.archive.length ? " · " + esc(pd.archive.join(", ")) : ""}</p>
+    <p class="leer">${esc(P.memory)}</p>
+    <form id="putzen" class="nachricht"><button class="px">🧽 ${P.cleanup}</button></form>`;
+  const box = document.getElementById("panelBox"); box.innerHTML = html;
+  document.getElementById("panel").style.display = "flex";
+  document.getElementById("zu").onclick = schliessePanel;
+  box.querySelectorAll("button[data-putz]").forEach(b => b.onclick = async () => {
+    const r = await fetch("/putz-ordner", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "wahl=" + encodeURIComponent(b.dataset.putz) }).catch(() => null);
+    if (!r || !r.ok) alert(S.msg.folder_missing);
+  });
+  box.querySelector("#putzen").onsubmit = async ev => {
+    ev.preventDefault();
+    const voll = pd.ordner.filter(o => o.dateien > 0);
+    if (!voll.length) { meldung(S.msg.clean_nothing, null); putz.sag(S.say.clean_nothing, 2.5); return; }
+    if (!confirm(tf(P.cleanup_confirm, { list: voll.map(o => `${o.projekt}: ${tf(P.files, { n: o.dateien, mb: o.mb })}`).join("\n"), main: pd.haupt }))) return;
+    const r = await fetch("/aufraeumen", { method: "POST" }).catch(() => null);
+    if (!r || !r.ok) { alert(S.msg.clean_failed); return; }
+    const erg = await r.json();
+    schliessePanel();
+    putz.turbo = T + 8; putz.naechst = 0; putz.weg = []; putz.sag(S.say.cleaning, 3);
+    for (let i = 0; i < 40; i++) teilchen(rnd(10, 370), rnd(60, 210), { vy: -rnd(4, 12), life: rnd(1, 2.5), c: pick(["#ffffff", "#a5d8ff", "#fff3bf"]), s: pick([1, 1.5]) });
+    ton([[784, .08], [988, .08], [1175, .08], [1568, .2]]);
+    meldung(tf(S.msg.cleaned, { list: Object.entries(erg).map(([p, n]) => `${esc(p)}: ${n}`).join(", ") }), null);
+    ladeDaten();
+  };
+}
 function zeigePanel(m) {
+  if (m === putz) return zeigePutzPanel();
   offenesPanel = m;
   const d = m.daten, L = m.L;
   const knoepfe = a => (a.links || []).map(l => l.art === "web"
@@ -1773,6 +1853,7 @@ function treffer(e) {
   for (const m of [...alle.filter(m => !m.gekuendigt), ...besucher]) if (x >= m.x - 7 && x <= m.x + 7 && y >= m.y - 24 && y <= m.y + 1 && (!best || m.y > best.y)) best = m;
   for (const t of [katze, hund]) if (Math.abs(x - t.x) < 8 && y > t.y - 10 && y < t.y + 2) return t;
   if (stil === "beisl" && Math.abs(x - stammgast.x) < 7 && y > stammgast.y - 22 && y < stammgast.y + 2) return stammgast;
+  if (Math.abs(x - putz.x) < 6 && y > putz.y - 30 && y < putz.y + 2) return putz;
   if (best) return best;
   // Tisch, PC oder Namensschild angeklickt: gehört zum Mitarbeiter dieses Tisches, egal wo er gerade ist
   for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - (t.spezial ? 25 : 14) && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
@@ -1833,13 +1914,14 @@ let hoverTisch = null;
 cv.addEventListener("mousemove", e => {
   const m = treffer(e); cv.style.cursor = m ? "pointer" : "default";
   hoverTisch = m instanceof Mitarbeiter ? m.tisch : null;
-  const titel = m && m.hotspot ? m.hotspot.name : m instanceof Mitarbeiter ? m.L.name : "";
+  const titel = m && m.hotspot ? m.hotspot.name : m instanceof Mitarbeiter || m === putz ? m.L.name : "";
   if (cv.title !== titel) cv.title = titel;
 });
 cv.addEventListener("mouseleave", () => { hoverTisch = null; });
 cv.addEventListener("click", e => {
   const m = treffer(e); if (!m) return;
   if (m.hotspot) { audio(); m.hotspot.f(); return; }
+  if (m === putz) return zeigePutzPanel();
   if (m instanceof Mitarbeiter) return zeigePanel(m);
   if (m === katze) { teilchen(m.x, m.y - 12, { text: S.canvas.meow, vy: -8, life: 1.5, c: "#fff" }); return; }
   if (m === hund) { for (let i = 0; i < 3; i++) herz(m.x + rnd(-3, 3), m.y - 10); return; }
@@ -1854,7 +1936,7 @@ function schritt(jetzt) {
   const dt = Math.min(.1, (jetzt - letzte) / 1000); letzte = jetzt; T += dt;
   for (const m of alle) m.update(dt);
   for (const b of besucher) b.update(dt);
-  katze.update(dt); hund.update(dt);
+  katze.update(dt); hund.update(dt); putz.update(dt);
   updateChats(); ereignisse(); updateHimmel(dt); updateSpezial(dt); updateStammgast();
 
   ctx.imageSmoothingEnabled = false;
@@ -1871,6 +1953,7 @@ function schritt(jetzt) {
   dinge.push({ z: 63, f: () => zeichneDrucker() }, { z: 62, f: zeichneKaffee }, { z: 124, f: zeichneLoungeTisch },
     { z: 170, f: zeichneTV }, { z: 205, f: zeichneSofa }, { z: 202, f: zeichneKatzenkorb }, { z: 104, f: zeichneBaum }, { z: 178, f: zeichneChill });
   if (stil === "beisl") dinge.push({ z: 188, f: zeichneStammgast });
+  dinge.push({ z: putz.y, f: () => putz.zeichne() });
   dinge.sort((a, b) => a.z - b.z).forEach(d => d.f());
   if (FEST.halloween) R(0, 0, W, H, "rgba(30,0,50,.22)");
   if (stil === "neon") R(0, 0, W, H, "rgba(40,0,60,.08)");
@@ -1878,6 +1961,7 @@ function schritt(jetzt) {
   zeichnePartikel(dt);
   for (const m of [...alle, ...besucher]) m.zeichneBlase();
   if (stil === "beisl") stammgast.zeichneBlase();
+  putz.zeichneBlase();
   zeichneBlasen();
   requestAnimationFrame(schritt);
 }

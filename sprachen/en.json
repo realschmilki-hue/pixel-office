@@ -51,7 +51,8 @@
       "pinguin": "Penguin",
       "baer": "Bear",
       "roboter": "Robot",
-      "walross": "Walrus"
+      "walross": "Walrus",
+      "mopp": "Mop"
     },
     "restart": "RESTART",
     "restart_tip": "Restart the Pixel Office program (e.g. after design changes)",
@@ -172,7 +173,8 @@
         "Robo",
         "Sparky"
       ]
-    }
+    },
+    "cleaner": "Moppi"
   },
   "say": {
     "species": {
@@ -485,7 +487,16 @@
       "ALMOST THERE...",
       "BEEP BOOP, BUSY"
     ],
-    "renamed": "CALL ME {name}!"
+    "renamed": "CALL ME {name}!",
+    "cleaner": [
+      "SQUEAKY CLEAN!",
+      "MIND THE WET FLOOR!",
+      "WHO SPILLED COFFEE?",
+      "SWISH SWOSH",
+      "DUST? NOT ON MY WATCH!"
+    ],
+    "cleaning": "SPARKLE TIME!",
+    "clean_nothing": "NOTHING TO MOP!"
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -521,7 +532,10 @@
     "run_started": "<b>Clawdi</b> starts Claude for: {todo}",
     "run_done": "<b>Claude is done</b> ({project}): {text}",
     "run_failed": "<b>Claude ran into a problem</b> ({project}): {text}",
-    "open_failed": "The session could not be opened."
+    "open_failed": "The session could not be opened.",
+    "cleaned": "<b>Moppi</b> tidied up: {list}",
+    "clean_nothing": "All done folders are already empty.",
+    "clean_failed": "Could not tidy up (a file may be open in another program)."
   },
   "panel": {
     "department": "Department",
@@ -648,7 +662,20 @@
     "rename": "Rename",
     "rename_member": "Name",
     "rename_desk": "Desk sign",
-    "save": "SAVE"
+    "save": "SAVE",
+    "cleaner_dept": "Cleaning",
+    "cleaner_status": "Keeps the done folders tidy. CLEAN UP moves everything into the main Done folder, one subfolder per project.",
+    "done_folders": "Done folders",
+    "no_done_folders": "No done folders yet. Add Erledigt = <folder> to a project in konten.txt.",
+    "files": "{n} files, {mb} MB",
+    "folder_missing": "folder missing (created when you open it)",
+    "open": "OPEN",
+    "main_folder": "Main Done folder",
+    "archives": "ARCHIVES",
+    "next_archive": "Packed into a monthly ZIP archive on {date}.",
+    "memory": "Every project keeps a list of everything done (verlauf.md in the main folder). Claude reads it before making new things, so nothing is made twice.",
+    "cleanup": "CLEAN UP",
+    "cleanup_confirm": "Move everything from these done folders into the main Done folder?\n\n{list}\n\nMain folder: {main}"
   },
   "server": {
     "title": "Pixel Office: overview",
@@ -714,6 +741,7 @@
     "enter_text": "Please enter a text.",
     "bad_date": "Date not understood.",
     "fired_jobs": "Project {project} was archived (team member let go). Its automatic jobs still run: {jobs}. Should I stop them?",
-    "archived_list": "Archived (team member let go): {names}. Rehire in the office at Hilde (HR)."
+    "archived_list": "Archived (team member let go): {names}. Rehire in the office at Hilde (HR).",
+    "ledger_head": "# Done: {project}\n\nEverything that is finished and published. Claude reads this list before making new things, so nothing is made twice."
   }
 }

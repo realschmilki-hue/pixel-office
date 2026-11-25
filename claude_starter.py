@@ -130,7 +130,12 @@ def main() -> int:
             f"{Path(__file__).resolve().parent / 'aufgaben.txt'} ein und hör an der Stelle auf. "
             "Wenn erledigt: die Zeile dieses Claude-ToDos und die Antwortzeile ('Reply to ...') aus aufgaben.txt löschen "
             "und STATUS.md aktualisieren. Schließe mit 2 bis 4 Sätzen ohne Fachbegriffe: was gemacht wurde, was offen ist.")
-        args = ["--permission-mode", "auto", "-n", ("Büro: " + lauf["todo"])[:60]]
+        # --add-dir: der Lauf darf auch die Aufgabenliste im Cockpit-Ordner bearbeiten
+        # acceptEdits: Dateien im Projektordner und in der Aufgabenliste darf der Lauf selbst ändern
+        # (im Auto-Modus bleiben Änderungen ohne Zuschauer hängen). Erlaubte Befehle: nur Prüfen und Bauen.
+        args = ["--permission-mode", "acceptEdits", "-n", ("Büro: " + lauf["todo"])[:60],
+                "--add-dir", str(Path(__file__).resolve().parent),
+                "--allowedTools", "Bash(npm run *)", "Bash(npx tsc *)", "Bash(npx eslint *)", "Bash(npm test*)", "Bash(git status*)", "Bash(git diff*)"]
         if sid:
             args += ["--resume", sid]
         erg = claude(args, prompt, lauf["ordner"], 3600)

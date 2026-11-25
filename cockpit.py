@@ -21,6 +21,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -46,13 +47,13 @@ def lies_einstellungen() -> dict[str, str]:
     """einstellungen.ini lesen. Fehlt sie, gelten neutrale Standardwerte (Mini-PC aus)."""
     e = {"name": "PIXEL OFFICE", "language": "en", "port": "8765", "desktop_file": "Pixel-Office.html",
          "windows_task_filter": "", "event_minutes": "15", "minipc_enabled": "no", "minipc_host": "", "minipc_folder": "",
-         "phone_ntfy_topic": "", "phone_time": "09:00"}
+         "phone_ntfy_topic": "", "phone_time": "09:00", "cleaner_main_folder": ""}
     cp = configparser.ConfigParser(interpolation=None)
     try:
         cp.read(EINSTELLUNGEN, encoding="utf-8-sig")
     except configparser.Error:
         return e
-    for teil, praefix in (("office", ""), ("minipc", "minipc_"), ("phone", "phone_")):
+    for teil, praefix in (("office", ""), ("minipc", "minipc_"), ("phone", "phone_"), ("cleaner", "cleaner_")):
         if cp.has_section(teil):
             for k, v in cp[teil].items():
                 e[(praefix + k) if praefix and not k.startswith(praefix) else k] = v.strip()
@@ -458,8 +459,123 @@ def oeffne_sitzung(nr: str) -> bool:
         return False
     if not l.get("sitzung"):
         return False
-    subprocess.Popen(["cmd", "/k", "claude", "--resume", l["sitzung"]], cwd=l.get("ordner") or str(Path.home()),
+    # wie beim Lauf selbst: Windows-Zertifikate benutzen (Virenschutz prüft die Verbindung), keine fremden Sitzungs-Variablen
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_CODE_", "CLAUDECODE", "ANTHROPIC_BASE_URL"))}
+    env["NODE_USE_SYSTEM_CA"] = "1"
+    subprocess.Popen(["cmd", "/k", "claude", "--resume", l["sitzung"], "--add-dir", str(HIER)],
+                     cwd=l.get("ordner") or str(Path.home()), env=env,
                      creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    return True
+
+
+# ---------------------------------------------------------------- Putzkraft: erledigt-Ordner aufräumen
+
+def haupt_erledigt() -> Path:
+    o = lies_einstellungen().get("cleaner_main_folder", "").strip()
+    return Path(o) if o else Path.home() / "Erledigt"
+
+
+def erledigt_ordner() -> list[dict]:
+    """erledigt-Ordner der Projekte (konten.txt: Erledigt = ... oder Done = ...), mit Anzahl und Größe."""
+    liste = []
+    for p, k in lies_konten([]).items():
+        o = (k.get("erledigt") or k.get("done") or "").strip()
+        if not o or archiviert(k):
+            continue
+        pfad = Path(o)
+        dateien = [d for d in pfad.rglob("*") if d.is_file()] if pfad.exists() else []
+        liste.append({"projekt": p, "pfad": str(pfad), "da": pfad.exists(), "dateien": len(dateien),
+                      "mb": round(sum(d.stat().st_size for d in dateien) / 1e6, 1)})
+    return liste
+
+
+def _frei(ziel: Path) -> Path:
+    """Gibt es den Namen schon, wird eine Nummer angehängt."""
+    if not ziel.exists():
+        return ziel
+    for i in range(2, 1000):
+        neu = ziel.with_name(f"{ziel.stem} ({i}){ziel.suffix}")
+        if not neu.exists():
+            return neu
+    return ziel
+
+
+def aufraeumen() -> dict:
+    """Alles aus den erledigt-Ordnern in den Haupt-Ordner schieben (Erledigt/<Projekt>/<Monat>/)
+    und im Verlauf jedes Projekts notieren, was erledigt wurde (damit Claude nichts doppelt macht)."""
+    haupt, monat, heute = haupt_erledigt(), date.today().strftime("%Y-%m"), date.today()
+    ergebnis = {}
+    for o in erledigt_ordner():
+        quelle = Path(o["pfad"])
+        if not quelle.exists():
+            continue
+        eintraege = [d for d in quelle.iterdir() if not d.name.startswith(".")]
+        if not eintraege:
+            continue
+        ziel = haupt / o["projekt"] / monat
+        ziel.mkdir(parents=True, exist_ok=True)
+        verlauf = haupt / o["projekt"] / "verlauf.md"
+        neu_zeilen = []
+        for d in eintraege:
+            inhalt = [x.name for x in d.rglob("*") if x.is_file()][:20] if d.is_dir() else []
+            shutil.move(str(d), str(_frei(ziel / d.name)))
+            neu_zeilen.append(f"- {heute}: {d.name}" + (f" ({', '.join(inhalt)})" if inhalt else ""))
+        kopf = "" if verlauf.exists() else tx("ledger_head", project=o["projekt"]) + "\n\n"
+        with open(verlauf, "a", encoding="utf-8") as f:
+            f.write(kopf + "\n".join(neu_zeilen) + "\n")
+        ergebnis[o["projekt"]] = len(eintraege)
+    return ergebnis
+
+
+def monatsarchiv() -> list[str]:
+    """Monats-Ordner im Haupt-Ordner, die vor diesem Monat liegen, in Erledigt/Archiv/erledigt-JJJJ-MM.zip packen."""
+    import zipfile
+    haupt, jetzt = haupt_erledigt(), date.today().strftime("%Y-%m")
+    if not haupt.exists():
+        return []
+    gepackt = []
+    for monat_ordner in sorted(haupt.glob("*/[0-9][0-9][0-9][0-9]-[0-9][0-9]")):
+        monat = monat_ordner.name
+        if monat >= jetzt or not monat_ordner.is_dir():
+            continue
+        archiv = haupt / "Archiv" / f"erledigt-{monat}.zip"
+        archiv.parent.mkdir(exist_ok=True)
+        projekt = monat_ordner.parent.name
+        with zipfile.ZipFile(archiv, "a", zipfile.ZIP_DEFLATED) as z:
+            for d in monat_ordner.rglob("*"):
+                if d.is_file():
+                    z.write(d, f"{projekt}/{d.relative_to(monat_ordner)}")
+        with zipfile.ZipFile(archiv) as z:   # erst prüfen, dann löschen
+            if z.testzip() is not None:
+                continue
+        shutil.rmtree(monat_ordner)
+        gepackt.append(f"{projekt} {monat}")
+    return gepackt
+
+
+def putz_daten() -> dict:
+    haupt = haupt_erledigt()
+    archive = sorted(d.name for d in (haupt / "Archiv").glob("*.zip")) if (haupt / "Archiv").exists() else []
+    heute = date.today()
+    naechst = date(heute.year + (heute.month == 12), heute.month % 12 + 1, 1)
+    return {"ordner": erledigt_ordner(), "haupt": str(haupt), "archive": archive[-6:], "naechstes_archiv": str(naechst)}
+
+
+def oeffne_putz_ordner(wahl: str) -> bool:
+    """Nur Ordner aus der Putz-Liste, den Haupt-Ordner oder das Archiv öffnen."""
+    haupt = haupt_erledigt()
+    if wahl == "haupt":
+        ziel = haupt
+    elif wahl == "archiv":
+        ziel = haupt / "Archiv"
+    else:
+        liste = erledigt_ordner()
+        try:
+            ziel = Path(liste[int(wahl)]["pfad"])
+        except (ValueError, IndexError):
+            return False
+    ziel.mkdir(parents=True, exist_ok=True)
+    os.startfile(str(ziel))  # noqa: S606 (nur Ordner aus der eigenen Liste)
     return True
 
 
@@ -627,6 +743,7 @@ def buero_daten(frisch: bool = False) -> dict:
         })
     return {
         "datum": str(heute), "uhr": jetzt.strftime("%H:%M"), "projekte": projekte, "archiv": archiv, "laeufe": lies_laeufe(),
+        "putz": putz_daten(),
         "claude": [kurz(a) for a in heute_liste if a["wer"] == "claude"],
         "allgemein": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() not in namen],
         "probleme": [f"{j['name']}: {j['info']}" for j in jobs if j["status"] == "rot"],
@@ -1091,6 +1208,14 @@ class Anfrage(BaseHTTPRequestHandler):
             if daten.get("antwort") == "kurz":
                 return self._antwort(200, "ok")
             return self._antwort(303, "", ziel="/uebersicht")
+        if self.path == "/aufraeumen":
+            try:
+                erg = aufraeumen()
+            except OSError as ex:
+                return self._antwort(500, str(ex))
+            return self._antwort(200, json.dumps(erg, ensure_ascii=False), "application/json; charset=utf-8")
+        if self.path == "/putz-ordner" and daten.get("wahl"):
+            return self._antwort(200 if oeffne_putz_ordner(daten["wahl"]) else 404, "ok")
         if self.path == "/umbenennen" and daten.get("projekt"):
             sauber = lambda s: re.sub(r"[\r\n=\[\]]+", " ", s or "").strip()[:30]  # noqa: E731
             p = daten["projekt"]
@@ -1211,6 +1336,10 @@ def main() -> int:
     elif modus == "text":
         text_ausgeben()
     elif modus == "stuendlich":
+        try:
+            monatsarchiv()
+        except Exception:
+            (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
         hole_vom_minipc()
         schreibe_desktop()
         sync_minipc()
