@@ -489,13 +489,14 @@
     ],
     "renamed": "CALL ME {name}!",
     "cleaner": [
-      "SQUEAKY CLEAN!",
-      "MIND THE WET FLOOR!",
-      "WHO SPILLED COFFEE?",
-      "SWISH SWOSH",
-      "DUST? NOT ON MY WATCH!"
+      "EASY, MAN.",
+      "NO STRESS, BRO.",
+      "MIND THE WET FLOOR...",
+      "SWISH... SWOSH...",
+      "RELAX, I GOT THIS.",
+      "DUST? NOT TODAY."
     ],
-    "cleaning": "SPARKLE TIME!",
+    "cleaning": "SLOW AND SHINY, MAN!",
     "clean_nothing": "NOTHING TO MOP!"
   },
   "banner": {
