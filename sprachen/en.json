@@ -119,7 +119,8 @@
       "gravity": "Station sign: gravity off!",
       "round": "Pub sign: a round on the house!",
       "lights": "Fairy lights: blackout!"
-    }
+    },
+    "paused": "PAUSE"
   },
   "people": {
     "boss": "Director Walrus",

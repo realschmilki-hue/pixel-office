@@ -1138,6 +1138,11 @@ function zeichneTisch(t, m) {
     R(t.x + t.w - 9, t.y - 4, 7, 4, "#f8f9fa"); R(t.x + t.w - 9, t.y - 2, 7, 1, "#f783ac"); P(t.x + t.w - 6, t.y - 6, "#ffd43b"); P(t.x + t.w - 6, t.y - 5, "#e9ecef");
     for (let i = 0; i < 3; i++) { const bx = t.x + t.w - 16 + i * 5, by = t.y - 30 + Math.round(Math.sin(T * 2 + i) * 1.5); R(bx, by, 4, 5, ["#ff6b6b", "#74c0fc", "#ffd43b"][i]); R(bx + 2, by + 5, 1, 30 - 5 - 6 - 0 + 0, "#adb5bd"); }
   }
+  if (m && m.daten.pause) {   // PAUSE-Schild am Tisch
+    const pw = txtW(S.canvas.paused) + 4, px = t.cx - pw / 2;
+    R(t.cx - .5, t.y - 12, 1, 4, "#868e96"); R(px, t.y - 19, pw, 7, "#fab005"); R(px, t.y - 19, pw, .5, "#ffe066"); U(px, t.y - 19, pw, 7, "rgba(0,0,0,.4)");
+    txt(S.canvas.paused, px + 2, t.y - 18, DUNKEL);
+  }
   if (m && m.daten.zustand === "bald") { R(t.x + 1, t.y - 9, 15, 7, "#fff3bf"); txt(S.canvas.soon, t.x + 1, t.y - 8, "#e8590c"); }
   if (t.katze) katze.zeichne();
   // Namensschild

@@ -352,19 +352,22 @@ def setze_konto(projekt: str, key: str, wert: str) -> bool:
     return True
 
 
-def schalte_aufgaben(projekt: str, aus: bool) -> None:
-    """Aufgaben eines gefeuerten Projekts auskommentieren (auch für den Mini-PC), beim Wiedereinstellen zurück."""
+PAUSE_MARKE = "#pause# "
+
+
+def schalte_aufgaben(projekt: str, aus: bool, marke: str = ARCHIV_MARKE) -> None:
+    """Aufgaben eines gefeuerten oder pausierten Projekts auskommentieren (auch für den Mini-PC), danach zurück."""
     if not AUFGABEN.exists():
         return
     with SCHREIBSPERRE:
         neu = []
         for z in AUFGABEN.read_text(encoding="utf-8-sig").splitlines():
-            roh = z[len(ARCHIV_MARKE):] if z.startswith(ARCHIV_MARKE) else z
+            roh = z[len(marke):] if z.startswith(marke) else z
             teile = roh.split("|")
             passt = len(teile) >= 3 and teile[1].strip().lower() == projekt.lower() and not roh.lstrip().startswith("#")
-            if aus and passt and not z.startswith(ARCHIV_MARKE):
-                z = ARCHIV_MARKE + z
-            elif not aus and passt and z.startswith(ARCHIV_MARKE):
+            if aus and passt and not z.startswith(marke):
+                z = marke + z
+            elif not aus and passt and z.startswith(marke):
                 z = roh
             neu.append(z)
         AUFGABEN.write_text("\n".join(neu) + "\n", encoding="utf-8")
@@ -382,6 +385,19 @@ def entferne_aufgabe(zeile: int, text: str) -> bool:
         zeilen[zeile - 1] = "#entfernt# " + zeilen[zeile - 1]
         AUFGABEN.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
     return True
+
+
+def pausiert(k: dict) -> bool:
+    return (k.get("pause") or "").lower() in JA
+
+
+def pausieren(projekt: str, an: bool = True) -> str | None:
+    """Projekt schlafen legen (Pause = yes, Aufgaben ruhen mit #pause#) oder wieder aufwecken."""
+    if projekt not in lies_konten([]):
+        return "unknown project"
+    setze_konto(projekt, "Pause", "yes" if an else "no")
+    schalte_aufgaben(projekt, aus=an, marke=PAUSE_MARKE)
+    return None
 
 
 def feuern(projekt: str, an: bool = True) -> str | None:
@@ -725,7 +741,7 @@ def buero_daten(frisch: bool = False) -> dict:
             continue
         jp = [j for j in jobs if j["projekt"] == p]
         st = k.get("status", "")
-        if re.search(r"ruht|paused|resting", st, re.I):
+        if pausiert(k) or re.search(r"ruht|paused|pausiert|resting", st, re.I):
             zustand = "ruht"
         elif re.search(r"kommt erst|coming soon|planned", st, re.I):
             zustand = "bald"
@@ -736,7 +752,7 @@ def buero_daten(frisch: bool = False) -> dict:
         projekte.append({
             "name": p, "status": st, "notiz": k.get("notiz", ""), "zustand": zustand,
             "figur": {"name": k.get("member") or k.get("mitarbeiter") or "", "art": (k.get("species") or k.get("art") or "").lower()},
-            "tisch": k.get("desk") or k.get("tisch") or "",
+            "tisch": k.get("desk") or k.get("tisch") or "", "pause": pausiert(k),
             "aufgaben": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() == p.lower()],
             "jobs": [{"name": j["name"], "status": j["status"], "info": j["info"], "naechst": j["naechst"]} for j in jp],
             "regel": [regel(a) for a in aufgaben if "tage" in a and a["projekt"].lower() == p.lower()],
