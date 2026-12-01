@@ -35,6 +35,7 @@ from urllib.parse import parse_qs
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 import kern  # noqa: E402
+import statistik  # noqa: E402
 
 KONTEN = HIER / "konten.txt"
 AUFGABEN = HIER / "aufgaben.txt"
@@ -47,13 +48,14 @@ def lies_einstellungen() -> dict[str, str]:
     """einstellungen.ini lesen. Fehlt sie, gelten neutrale Standardwerte (Mini-PC aus)."""
     e = {"name": "PIXEL OFFICE", "language": "en", "port": "8765", "desktop_file": "Pixel-Office.html",
          "windows_task_filter": "", "event_minutes": "15", "minipc_enabled": "no", "minipc_host": "", "minipc_folder": "",
-         "phone_ntfy_topic": "", "phone_time": "09:00", "cleaner_main_folder": ""}
+         "phone_ntfy_topic": "", "phone_time": "09:00", "cleaner_main_folder": "",
+         "stats_usd_eur": "0.92", "stats_claude_plan": "", "stats_elevenlabs_key_file": "", "stats_elevenlabs_folder": ""}
     cp = configparser.ConfigParser(interpolation=None)
     try:
         cp.read(EINSTELLUNGEN, encoding="utf-8-sig")
     except configparser.Error:
         return e
-    for teil, praefix in (("office", ""), ("minipc", "minipc_"), ("phone", "phone_"), ("cleaner", "cleaner_")):
+    for teil, praefix in (("office", ""), ("minipc", "minipc_"), ("phone", "phone_"), ("cleaner", "cleaner_"), ("stats", "stats_")):
         if cp.has_section(teil):
             for k, v in cp[teil].items():
                 e[(praefix + k) if praefix and not k.startswith(praefix) else k] = v.strip()
@@ -427,7 +429,8 @@ def projekt_ordner(projekt: str) -> str:
     return o if o and Path(o).exists() else str(Path.home())
 
 
-def starte_claude(projekt: str, todo: str, antwort: str) -> str:
+def starte_claude(projekt: str, todo: str, antwort: str, ordner: str | None = None, neu: bool = False,
+                  erlaubt: list[str] | None = None) -> str:
     """Startet claude_starter.py als eigenen Prozess. Gibt die Lauf-Nummer zurück."""
     LAEUFE.mkdir(exist_ok=True)
     for d in LAEUFE.glob("*.json"):   # derselbe Auftrag läuft schon
@@ -438,8 +441,8 @@ def starte_claude(projekt: str, todo: str, antwort: str) -> str:
         except (OSError, ValueError):
             continue
     nr = datetime.now().strftime("%Y%m%d-%H%M%S")
-    lauf = {"id": nr, "projekt": projekt, "ordner": projekt_ordner(projekt), "todo": todo, "antwort": antwort,
-            "status": "start", "start": datetime.now().isoformat(timespec="minutes")}
+    lauf = {"id": nr, "projekt": projekt, "ordner": ordner or projekt_ordner(projekt), "todo": todo, "antwort": antwort,
+            "status": "start", "start": datetime.now().isoformat(timespec="minutes"), "neu": neu, "erlaubt": erlaubt or []}
     datei = LAEUFE / f"{nr}.json"
     datei.write_text(json.dumps(lauf, ensure_ascii=False, indent=1), encoding="utf-8")
     exe = sys.executable
@@ -567,6 +570,134 @@ def monatsarchiv() -> list[str]:
         shutil.rmtree(monat_ordner)
         gepackt.append(f"{projekt} {monat}")
     return gepackt
+
+
+# ---------------------------------------------------------------- Statistik (Professor Uhu)
+
+STAT_ORDNER = HIER / "statistik"
+
+
+def ordner_zu_projekt_funktion():
+    konten = lies_konten([])
+    paare = sorted(((str(Path(k.get("ordner", ""))).lower().rstrip("\\"), p) for p, k in konten.items() if k.get("ordner")),
+                   key=lambda x: -len(x[0]))
+
+    heim = str(Path.home()).lower()
+    # auch alte Orte und Unterordner erkennen: Ordnername eines Projekts irgendwo im Pfad
+    namen: dict[str, str] = {}
+    for o, p in paare:   # bei gleichem Ordner gewinnt das erste Projekt (z.B. Facebook vor Instagram)
+        if o and o != heim:
+            namen.setdefault(Path(o).name, p)
+    for p in konten:
+        namen.setdefault(p.lower(), p)
+
+    def f(cwd: str) -> str:
+        c = cwd.lower().rstrip("\\")
+        for o, p in paare:
+            if o and o != heim and (c == o or c.startswith(o + "\\")):
+                return p
+        for teil in reversed(Path(c).parts):
+            if teil in namen:
+                return namen[teil]
+        if c == heim or c.startswith(heim + "\\.claude") or c.startswith(heim + "\\appdata"):
+            return "General"
+        return Path(cwd).name or cwd
+    return f
+
+
+def _eleven_pro_seite() -> dict:
+    try:
+        import eleven_wache
+        return eleven_wache.verbrauch_pro_seite(int(time.time()) - 30 * 86400)
+    except Exception:
+        return {}
+
+
+def stats_daten() -> dict:
+    ein = lies_einstellungen()
+    heute = date.today()
+    try:
+        kurs = float(ein.get("stats_usd_eur") or 0.92)
+    except ValueError:
+        kurs = 0.92
+    konten = lies_konten([])
+    heute_liste = kern.fuer_tag(kern.lies_aufgaben(AUFGABEN, []), kern.lies_erledigt(ERLEDIGT), heute, heute)
+    dateien = lambda o: sorted((d.name for d in (STAT_ORDNER / o).glob("*.md")), reverse=True)[:8] if (STAT_ORDNER / o).exists() else []  # noqa: E731
+    return {
+        "geld": statistik.geld(heute, kurs), "kurs": kurs,
+        "claude": statistik.claude_auswertung(heute, ordner_zu_projekt_funktion()),
+        "plan": ein.get("stats_claude_plan", ""),
+        "eleven": statistik.eleven(ein.get("stats_elevenlabs_key_file", ""), heute),
+        "eleven_pro_seite_30_tage": _eleven_pro_seite(),
+        "fakten": statistik.projekt_fakten(konten, heute_liste, kern.lies_erledigt(ERLEDIGT), haupt_erledigt(), lies_laeufe(50), heute),
+        "projekte": [p for p, k in konten.items() if not archiviert(k)],
+        "berichte": dateien("berichte"), "bewertungen": dateien("bewertungen"),
+    }
+
+
+def stats_schnappschuss() -> str:
+    """Aktuelle Zahlen als Datei, damit ein Claude-Lauf sie lesen kann."""
+    STAT_ORDNER.mkdir(exist_ok=True)
+    datei = STAT_ORDNER / "daten-aktuell.json"
+    datei.write_text(json.dumps(stats_daten(), ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    return str(datei)
+
+
+def stats_lauf(art: str, wert: str = "") -> str:
+    daten = stats_schnappschuss()
+    ein = lies_einstellungen()
+    plan = ein.get("stats_claude_plan") or "?"
+    heute = date.today()
+    if art == "check":
+        ziel = STAT_ORDNER / "berichte" / f"{heute}.md"
+        ziel.parent.mkdir(exist_ok=True)
+        return starte_claude("General", "Gesamt-Check aller Projekte (Professor Uhu)",
+                             f"Lies {daten} (Einnahmen, Ausgaben, Claude-Verbrauch beim Abo '{plan}', ElevenLabs, Fakten pro Projekt), "
+                             f"{KONTEN} und die STATUS.md der Projekte (Ordner = in konten.txt). Schreib nach {ziel} einen kurzen Bericht "
+                             "in der Sprache der Nutzer-Regeln, ohne Fachbegriffe: Was bringt was (Geld, Reichweite), was kostet was (Geld, Zeit, "
+                             "Claude-Verbrauch), wo lohnt sich mehr, was sollte pausieren, wie spart man Claude-Verbrauch (z.B. Modell, Häufigkeit). "
+                             "Mit klaren Empfehlungen als Liste. Ändere nichts außer dieser Datei.", ordner=str(HIER), neu=True)
+    if art == "idee":
+        slug = re.sub(r"[^a-z0-9]+", "-", wert.lower())[:50].strip("-") or "idee"
+        ziel = STAT_ORDNER / "bewertungen" / f"{heute}-{slug}.md"
+        ziel.parent.mkdir(exist_ok=True)
+        return starte_claude("General", f"Projektidee bewerten: {wert[:120]}",
+                             f"Bewerte diese Projektidee: {wert}\nLies dazu {daten} (Geld, Claude-Verbrauch beim Abo '{plan}', "
+                             f"ElevenLabs-Guthaben, wie viel bei den laufenden Projekten zu tun ist) und {KONTEN}. Schätze: Aufwand für den Nutzer "
+                             "pro Woche, Claude-Verbrauch, ElevenLabs-Zeichen, Kosten, Chancen auf Einnahmen und wann, Risiken, passt es zu den laufenden "
+                             f"Projekten oder bremst es sie. Schreib nach {ziel}: oben die Empfehlung (Ja, Später oder Nein) in einem Satz, dann 3 bis 6 "
+                             "Gründe, dann was vorher erledigt sein sollte. Ohne Fachbegriffe. Ändere nichts außer dieser Datei.", ordner=str(HIER), neu=True)
+    if art == "eleven":
+        e = statistik.eleven(ein.get("stats_elevenlabs_key_file", ""), heute)
+        rest = int((e.get("rest") or 0) * .9)
+        ordner = ein.get("stats_elevenlabs_folder") or str(Path.home())
+        return starte_claude("General", f"ElevenLabs-Restguthaben nutzen: {rest} Zeichen bis {e.get('reset', '?')}",
+                             f"Das ElevenLabs-Guthaben erneuert sich am {e.get('reset', '?')}. Verwende höchstens {rest} Zeichen für Vorrat: "
+                             f"Sprachaufnahmen für kommende Reels der Seiten im Ordner {ordner}, die ElevenLabs benutzen (steht in ihrer STATUS.md). "
+                             "Seiten mit dem kleinsten Vorrat zuerst. Vorher die verlauf.md der Projekte lesen, nichts doppelt. Nichts veröffentlichen, "
+                             "nur Vorrat bauen, wie es die Werkstatt der Seite sonst auch macht. Zum Schluss: wie viele Zeichen verbraucht, wofür.",
+                             ordner=ordner, neu=True, erlaubt=["Bash(python *)", "Bash(py *)"])
+    return ""
+
+
+def oeffne_stats_datei(art: str, name: str) -> bool:
+    if art not in ("berichte", "bewertungen") or "/" in name or "\\" in name:
+        return False
+    d = STAT_ORDNER / art / name
+    if not d.exists():
+        return False
+    os.startfile(str(d))  # noqa: S606 (nur eigene Berichte)
+    return True
+
+
+def stats_schleife() -> None:
+    """Claude-Verbrauch alle 15 Minuten neu einlesen (im Hintergrund, damit das Büro schnell bleibt)."""
+    while True:
+        try:
+            statistik.claude_aktualisieren()
+        except Exception:
+            (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
+        time.sleep(900)
 
 
 def putz_daten() -> dict:
@@ -760,6 +891,7 @@ def buero_daten(frisch: bool = False) -> dict:
     return {
         "datum": str(heute), "uhr": jetzt.strftime("%H:%M"), "projekte": projekte, "archiv": archiv, "laeufe": lies_laeufe(),
         "putz": putz_daten(),
+        "stats": stats_daten(),
         "claude": [kurz(a) for a in heute_liste if a["wer"] == "claude"],
         "allgemein": [kurz(a) for a in heute_liste if a["wer"] == "ich" and a["projekt"].lower() not in namen],
         "probleme": [f"{j['name']}: {j['info']}" for j in jobs if j["status"] == "rot"],
@@ -1224,6 +1356,30 @@ class Anfrage(BaseHTTPRequestHandler):
             if daten.get("antwort") == "kurz":
                 return self._antwort(200, "ok")
             return self._antwort(303, "", ziel="/uebersicht")
+        if self.path == "/finanz-neu" and daten.get("betrag"):
+            try:
+                betrag = float(daten["betrag"].replace(",", "."))
+                datum = daten.get("datum") or str(date.today())
+                date.fromisoformat(datum)
+            except ValueError:
+                return self._antwort(400, "bad number or date")
+            statistik.neue_buchung(datum, daten.get("projekt", "General"), daten.get("art", "ausgabe"), betrag,
+                                   daten.get("waehrung", "EUR"), daten.get("monatlich") == "1", daten.get("notiz", ""))
+            return self._antwort(200, "ok")
+        if self.path == "/finanz-weg" and daten.get("id"):
+            return self._antwort(200 if statistik.beende_oder_loesche(daten["id"], daten.get("beenden") == "1") else 404, "ok")
+        if self.path == "/kennzahl-neu" and daten.get("wert"):
+            try:
+                statistik.neue_kennzahl(daten.get("datum") or str(date.today()), daten.get("projekt", "General"),
+                                        daten.get("name", "?"), float(daten["wert"].replace(",", ".")))
+            except ValueError:
+                return self._antwort(400, "bad number")
+            return self._antwort(200, "ok")
+        if self.path == "/stats-lauf" and daten.get("art"):
+            nr = stats_lauf(daten["art"], daten.get("wert", ""))
+            return self._antwort(200 if nr else 400, nr)
+        if self.path == "/stats-datei" and daten.get("name"):
+            return self._antwort(200 if oeffne_stats_datei(daten.get("art", ""), daten["name"]) else 404, "ok")
         if self.path == "/aufraeumen":
             try:
                 erg = aufraeumen()
@@ -1320,6 +1476,7 @@ def server() -> None:
         return
     print(f"Pixel Office running: {ADRESSE}")
     threading.Thread(target=meldungs_schleife, daemon=True).start()
+    threading.Thread(target=stats_schleife, daemon=True).start()
     httpd.serve_forever()
 
 
@@ -1345,6 +1502,25 @@ def text_ausgeben() -> None:
     print(text)
 
 
+def eleven_waechter() -> None:
+    """ElevenLabs-Wächter (eleven_wache.py, nur auf diesem PC): Alarm bei fremder Nutzung und knappem Guthaben."""
+    try:
+        import eleven_wache
+    except ImportError:
+        return
+    try:
+        for m in eleven_wache.pruefe(lies_einstellungen().get("stats_elevenlabs_key_file", "")):
+            try:
+                eleven_wache.sende_handy(m)
+            except Exception:
+                pass
+            windows_meldung(m["titel"], m["text"], eleven_wache.LINK_SCHLUESSEL if m.get("wichtig") else ADRESSE)
+            if m.get("wichtig"):
+                neue_aufgabe("heute", "Cockpit", f"{m['titel']}: {m['text']}", "ich", eleven_wache.LINK_SCHLUESSEL)
+    except Exception:
+        (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
+
+
 def main() -> int:
     modus = sys.argv[1] if len(sys.argv) > 1 else "stuendlich"
     if modus == "server":
@@ -1357,6 +1533,7 @@ def main() -> int:
         except Exception:
             (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
         hole_vom_minipc()
+        eleven_waechter()
         schreibe_desktop()
         sync_minipc()
     else:

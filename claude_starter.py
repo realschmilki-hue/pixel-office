@@ -114,7 +114,7 @@ def main() -> int:
     try:
         lauf["status"] = "suche"
         schreibe(datei, lauf)
-        sid, grund = finde_sitzung(lauf)
+        sid, grund = ("", "") if lauf.get("neu") else finde_sitzung(lauf)
         if sid:
             k = next(k for k in sitzungen() if k["id"] == sid)
             lauf.update(zusammengefuegt=True, sitzung=sid, ordner=k["ordner"], titel_alt=k["titel"] or k["erste"][:80])
@@ -135,7 +135,8 @@ def main() -> int:
         # (im Auto-Modus bleiben Änderungen ohne Zuschauer hängen). Erlaubte Befehle: nur Prüfen und Bauen.
         args = ["--permission-mode", "acceptEdits", "-n", ("Büro: " + lauf["todo"])[:60],
                 "--add-dir", str(Path(__file__).resolve().parent),
-                "--allowedTools", "Bash(npm run *)", "Bash(npx tsc *)", "Bash(npx eslint *)", "Bash(npm test*)", "Bash(git status*)", "Bash(git diff*)"]
+                "--allowedTools", "Bash(npm run *)", "Bash(npx tsc *)", "Bash(npx eslint *)", "Bash(npm test*)", "Bash(git status*)", "Bash(git diff*)",
+                *lauf.get("erlaubt", [])]
         if sid:
             args += ["--resume", sid]
         erg = claude(args, prompt, lauf["ordner"], 3600)

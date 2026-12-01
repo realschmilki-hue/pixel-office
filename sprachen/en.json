@@ -52,7 +52,8 @@
       "baer": "Bear",
       "roboter": "Robot",
       "walross": "Walrus",
-      "mopp": "Mop"
+      "mopp": "Mop",
+      "eule": "Owl"
     },
     "restart": "RESTART",
     "restart_tip": "Restart the Pixel Office program (e.g. after design changes)",
@@ -120,7 +121,9 @@
       "round": "Pub sign: a round on the house!",
       "lights": "Fairy lights: blackout!"
     },
-    "paused": "PAUSE"
+    "paused": "PAUSE",
+    "stats_dept": "STATS DEPT",
+    "plate_stats": "STATISTICS"
   },
   "people": {
     "boss": "Director Walrus",
@@ -175,7 +178,8 @@
         "Sparky"
       ]
     },
-    "cleaner": "Moppi"
+    "cleaner": "Moppi",
+    "stats": "Prof. Uhu"
   },
   "say": {
     "species": {
@@ -498,7 +502,9 @@
       "DUST? NOT TODAY."
     ],
     "cleaning": "SLOW AND SHINY, MAN!",
-    "clean_nothing": "NOTHING TO MOP!"
+    "clean_nothing": "NOTHING TO MOP!",
+    "stats_noted": "NOTED IN THE BOOKS. HOO!",
+    "stats_thinking": "LET ME CRUNCH THE NUMBERS... HOO."
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -677,7 +683,78 @@
     "next_archive": "Packed into a monthly ZIP archive on {date}.",
     "memory": "Every project keeps a list of everything done (verlauf.md in the main folder). Claude reads it before making new things, so nothing is made twice.",
     "cleanup": "CLEAN UP",
-    "cleanup_confirm": "Move everything from these done folders into the main Done folder?\n\n{list}\n\nMain folder: {main}"
+    "cleanup_confirm": "Move everything from these done folders into the main Done folder?\n\n{list}\n\nMain folder: {main}",
+    "stats_dept": "Statistics",
+    "stats_status": "Keeps the numbers: money in and out, facts per project, Claude and ElevenLabs usage. Weighs up whether new projects make sense.",
+    "st_money": "Money",
+    "st_month_in": "This month in",
+    "st_month_out": "This month out",
+    "st_month_net": "This month net",
+    "st_fixed": "Fixed costs / month",
+    "st_30": "Last 30 days",
+    "st_avg3": "Average / month (3 months)",
+    "st_project": "Project",
+    "st_in30": "In (30 days)",
+    "st_out30": "Out (30 days)",
+    "st_total": "Total",
+    "st_subs": "Monthly subscriptions",
+    "st_no_subs": "none yet. Add your subscriptions once, they count every month by themselves.",
+    "st_month_short": "month",
+    "st_end": "END",
+    "st_end_confirm": "End this subscription from today? Past months stay in the books.",
+    "st_del_confirm": "Delete this entry completely?",
+    "st_expense": "Expense",
+    "st_income": "Income",
+    "st_amount": "Amount",
+    "st_monthly": "monthly",
+    "st_note_ph": "Note, e.g. Etsy payout",
+    "st_recent": "Latest entries",
+    "st_claude": "Claude usage ({plan} plan)",
+    "st_counting": "Counting your Claude sessions... (takes a moment the first time)",
+    "st_c_week": "Last 7 days",
+    "st_c_tokens": "words written by Claude (tokens)",
+    "st_c_vs": "vs. the 7 days before",
+    "st_c_limits": "Limit reached",
+    "st_c_msgs": "{n} answers",
+    "st_c_14": "Last 14 days",
+    "st_c_opus": "{n} % with the biggest model (Opus)",
+    "st_c_top": "Biggest users",
+    "st_tips": "How to save Claude usage",
+    "st_tip": {
+      "opus": "Almost everything runs on the biggest model (Opus). Routine runs like daily reels and weekly packages work on Sonnet too and use far less of your limit: set the model in those scheduled tasks.",
+      "limits": "You hit the usage limit this week. Spread scheduled runs over the day and the week, and keep big building sessions for days with few runs.",
+      "ein_projekt": "One project uses most of your Claude time. Check if its runs can be shorter or less often.",
+      "lange_sitzungen": "Long sessions are expensive: start a new session for a new topic instead of continuing an old, long one."
+    },
+    "st_e_none": "No ElevenLabs key file yet. Once the key file exists (see the ElevenLabs setup note of your reel pages), the credits show up here.",
+    "st_e_error": "Could not read ElevenLabs ({e}). Is the key correct?",
+    "st_e_used": "{used} of {limit} characters used ({abo}). Renews on {reset}, in {days} days.",
+    "st_e_forecast": "at this pace about {n} per month",
+    "st_e_left": "{n} characters are left and expire on {reset}. Prof. Uhu suggests using them for voice-overs of upcoming reels (pages with the smallest stock first).",
+    "st_e_use": "USE LEFTOVER",
+    "st_e_confirm": "Start a Claude run that uses the leftover characters for upcoming reels? Nothing gets published.",
+    "st_facts": "Facts per project",
+    "st_f_done": "Done (7 / 30 days)",
+    "st_f_open": "Open today",
+    "st_f_made": "Made (done list)",
+    "st_f_runs": "Claude runs",
+    "st_f_legend": "💤 paused · 🤖 open Claude todos · Made = entries in the project's done list (verlauf.md)",
+    "st_kpis": "Key figures",
+    "st_kpi_none": "None yet. Enter followers, views or subscribers now and then, Prof. Uhu shows the trend.",
+    "st_kpi_name": "e.g. Followers",
+    "st_kpi_value": "Value",
+    "st_kpi_names": [
+      "Followers",
+      "Views (7 days)",
+      "Subscribers",
+      "Reach (28 days)",
+      "Sales"
+    ],
+    "st_advice": "Advice",
+    "st_check": "PORTFOLIO CHECK",
+    "st_check_info": "Claude writes a short report: what pays off, what costs, what to pause, how to save Claude usage. Project ideas can be assessed below (or at Hilde).",
+    "st_reports": "Reports and assessments",
+    "assess": "ASSESS"
   },
   "server": {
     "title": "Pixel Office: overview",

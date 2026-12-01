@@ -49,6 +49,17 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #panel .lks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 #panel .auto{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;color:#1864ab;font-size:8px}
 #panel .auto.vielleicht{color:#7c6f5b}
+#panel .kacheln{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+#panel .kachel{border:2px solid var(--rand);background:#fff;padding:5px;font-size:8px;line-height:1.5}
+#panel .kachel b{display:block;font-size:11px}
+#panel .plus{color:#2b8a3e}#panel .minus{color:#c92a2a}
+#panel table{border-collapse:collapse;width:100%;font-size:8px}
+#panel td,#panel th{border-bottom:1px dashed #ccc;padding:3px 2px;text-align:left}
+#panel .balken{display:flex;align-items:flex-end;gap:2px;height:46px;margin:6px 0;border-bottom:2px solid var(--rand)}
+#panel .balken span{flex:1;background:#1971c2;min-height:1px}
+#panel .leiste{height:10px;border:2px solid var(--rand);background:#fff;margin:4px 0}
+#panel .leiste span{display:block;height:100%;background:#7048e8}
+#panel .hinweisbox{border:2px dashed #e8590c;background:#fff4e6;padding:6px;margin:6px 0}
 #panel .wann{color:#7c6f5b;font-size:8px;margin-right:4px}
 #panel .lk{font:inherit;font-size:8px;background:#fff;color:var(--tinte);border:2px solid var(--rand);padding:4px 6px;
   text-decoration:none;cursor:pointer;box-shadow:2px 2px 0 #000}
@@ -198,6 +209,7 @@ const BELEGSCHAFT = {
 const CLAWDI = { name: "Clawdi", art: "roboter", haut: "#adb5bd", shirt: "#d97757", hose: "#495057", gb: "30.11" };
 const CHEF = { name: S.people.boss, art: "walross" };
 const DESIGNERIN = { name: S.people.designer, art: "mensch", haut: "#e0ac69", haar: "#f783ac", frisur: "lang", shirt: "#1b1a22", hose: "#5f3dc4", gb: "8.4", brille: 1 };
+const STATISTIKER = { name: S.people.stats, art: "eule", fell: "#8d5524", gb: "13.2" };
 const PERSONAL = { name: S.people.hr, art: "mensch", haut: "#f1c7a0", haar: "#8d5524", frisur: "dutt", shirt: "#0ca678", hose: "#343a40", gb: "19.9", brille: 1 };
 const PIZZABOTE = { name: S.people.pizza, art: "mensch", haut: "#d9a066", haar: "#1b1a22", frisur: "kappe", kappe: "#e03131", shirt: "#f1f3f5", hose: "#c92a2a" };
 const NIKOLAUS = { name: S.people.nicholas, art: "mensch", haut: "#f1c7a0", haar: "#f8f9fa", frisur: "kurz", bart: 1, shirt: "#c92a2a", hose: "#c92a2a", nikolaus: 1 };
@@ -457,6 +469,7 @@ function figur(L, x, y, o = {}) {
   hx += zit;
   if (!o.sitzt) { R(x - 4, boden - .5, 8, 1, "rgba(0,0,0,.22)"); R(x - 3, boden, 6, .5, "rgba(0,0,0,.15)"); }
   if (art === "mopp") return zeichneMopp(x, y, t, p === "walk");
+  if (art === "eule") return zeichneEule(x, y, t, p);
   // Beine
   let l1 = 0, l2 = 0;
   if (p === "walk") { const f = Math.floor(t * 8) % 2; l1 = f ? -1 : 0; l2 = f ? 0 : -1; }
@@ -538,6 +551,28 @@ function zeichneMopp(x, y, t, geht) {
   // Mopp-Ansatz oben auf dem Kopf, darüber die blaue Klammer als Haarband
   R(x - 4.5, y - 29.5, 9, 2, "#dee2e6"); for (let i = 0; i < 6; i++) R(x - 4 + i * 1.5, y - 30, 1, .5, "#f1f3f5");
   R(x - 4.5, y - 27.5, 9, 2, "#1971c2"); R(x - 4.5, y - 27.5, 9, .5, "#4dabf7"); U(x - 4.5, y - 27.5, 9, 2);
+}
+// Prof. Uhu: runde Eule mit Federohren, großer Brille, Schnabel, roter Fliege und Flügeln
+function zeichneEule(x, y, t, p) {
+  const BRAUN = "#8d5524", HELL = "#c08552", BAUCH = "#e9d3b5";
+  const f = Math.floor(t * 8) % 2, geht = p === "walk";
+  R(x - 3, y - 1 - (geht && f ? 1 : 0), 2, 1, "#f08c00"); R(x + 1, y - 1 - (geht && !f ? 1 : 0), 2, 1, "#f08c00");   // Füße
+  R(x - 4.5, y - 12, 9, 11, BRAUN); R(x - 3.5, y - 13, 7, 1, BRAUN); U(x - 4.5, y - 12, 9, 11);
+  R(x - 3, y - 10, 6, 8, BAUCH); for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) { P(x - 2 + k * 2.5, y - 8.5 + i * 2.2, HELL); P(x - 1.5 + k * 2.5, y - 8 + i * 2.2, HELL); }
+  // Flügel: winken beim Rufen, flattern beim Jubeln, beim Tippen leicht bewegt
+  const hoch = p === "wave" || p === "cheer", w = hoch ? Math.round(Math.sin(t * 9)) : p === "type" ? f : 0;
+  R(x - 6.5, y - (hoch ? 15 : 11) - w, 2, hoch ? 6 : 8, HELL); R(x + 4.5, y - (hoch ? 15 : 11) + (p === "cheer" ? w : 0), 2, hoch ? 6 : 8, HELL);
+  // Kopf mit Federohren
+  R(x - 4.5, y - 21, 9, 8, BRAUN); U(x - 4.5, y - 21, 9, 8); R(x - 4.5, y - 23, 2, 2, BRAUN); R(x + 2.5, y - 23, 2, 2, BRAUN); P(x - 4.5, y - 24, BRAUN); P(x + 3.5, y - 24, BRAUN);
+  R(x - 3.5, y - 20.5, 7, 6, HELL);
+  const zu = p === "sleep" || Math.sin(T * 1.1 + 4) > .985;
+  for (const ex of [x - 3.4, x + .4]) {   // große Augen hinter runder Brille
+    R(ex, y - 19.5, 3, 3, "#fff"); if (!zu) { R(ex + 1, y - 18.5, 1.3, 1.3, DUNKEL); P(ex + 1, y - 18.5, "#fff"); } else R(ex, y - 18, 3, .5, DUNKEL);
+    U(ex, y - 19.5, 3, 3, "#212529");
+  }
+  R(x - .4, y - 18.5, .8, .5, "#212529");
+  R(x - .7, y - 16, 1.4, 1.5, "#f08c00"); P(x - .2, y - 14.6, "#d9480f");
+  R(x - 3, y - 13, 2.5, 2, "#e03131"); R(x + .5, y - 13, 2.5, 2, "#e03131"); R(x - .5, y - 12.5, 1, 1, "#c92a2a");   // Fliege
 }
 function kopf(L, hx, hy, p, zurueck, o) {
   const art = L.art, auge = DUNKEL;
@@ -630,8 +665,9 @@ const REIHEN = [92, 132, 172], GAENGE = [64, 114, 154, 194], FLUR_X = 254;
 let tische = [];
 // Pia (Design) und Hilde (HR) sitzen an eigenen, schicken Tischen rechts neben dem Gang
 const SONDERTISCHE = [
-  { x: 262, y: 100, w: 30, spezial: "design" },
-  { x: 262, y: 156, w: 30, spezial: "hr" },
+  { x: 262, y: 92, w: 30, spezial: "design" },
+  { x: 262, y: 136, w: 30, spezial: "hr" },
+  { x: 262, y: 180, w: 30, spezial: "stats" },
 ].map(t => ({ ...t, cx: t.x + Math.floor(t.w / 2), sitzY: t.y + 5, gangY: t.y + 22, deko: 7 }));
 function verteileTische(n) {
   const spalten = Math.max(4, Math.ceil(n / 3)), breite = 238 / spalten, w = Math.min(44, Math.floor(breite - 10));
@@ -860,7 +896,7 @@ class Mitarbeiter extends Figur {
     }
   }
 }
-let alle = [], clawdi = null, designer = null, personal = null, aktuelleDaten = null, chats = [];
+let alle = [], clawdi = null, designer = null, personal = null, statistiker = null, aktuelleDaten = null, chats = [];
 function einstellen(m) {   // neuer Mitarbeiter kommt zur Tür herein, Hilde begrüßt ihn
   m.imSitz = false; m.x = ORTE.tuer.x; m.y = ORTE.tuer.y; tuerOffenBis = T + 3; m.tun = { art: "hin" };
   setTimeout(() => {
@@ -1065,7 +1101,39 @@ function zeichneKaffee() {
   if (stil === "neon") { R(360, 26, 18, 32, "#3b2f63"); R(362, 29, 14, 10, Math.sin(T * 5) > 0 ? "#5ef1ff" : "#ff5ec7"); R(364, 44, 3, 3, "#e03131"); R(370, 44, 3, 3, "#ffd43b"); txt("ARC", 363, 50, "#ffd43b"); }
   if (stil === "station") { R(360, 30, 18, 28, "#20273a"); for (let i = 0; i < 4; i++) R(363, 33 + i * 6, 12, 3, Math.sin(T * 2 + i) > 0 ? "#74c0fc" : "#1c3a5c"); }
 }
+function zeichneStatistikTisch(t, m) {
+  const sitzt = m && m.imSitz && !m.weg.length;
+  R(t.x - 5, t.y + 1, t.w + 10, 18, "rgba(25,113,194,.2)");
+  for (let x = t.x - 5; x < t.x + t.w + 5; x += 3) P(x, t.y + 18.5, "#1971c2");
+  if (hoverTisch === t) { R(t.x - 3, t.y - 25, t.w + 6, .5, "#ffd43b"); R(t.x - 3, t.y + 18, t.w + 6, .5, "#ffd43b"); R(t.x - 3, t.y - 25, .5, 43, "#ffd43b"); R(t.x + t.w + 2.5, t.y - 25, .5, 43, "#ffd43b"); }
+  const titel = S.canvas.stats_dept, tw = txtW(titel, .5);
+  R(t.cx - .5, t.y - 27, 1, 3, "#868e96"); R(t.cx - tw / 2 - 2, t.y - 24, tw + 4, 5, "#1864ab"); R(t.cx - tw / 2 - 2, t.y - 24, tw + 4, .5, "rgba(255,255,255,.5)");
+  txt(titel, t.cx - tw / 2, t.y - 23, "#fff", .5);
+  // Tafel mit steigender Kurve rechts neben dem Tisch
+  R(t.x + t.w + 1, t.y - 14, 9, 12, "#f8f9fa"); U(t.x + t.w + 1, t.y - 14, 9, 12, "#495057"); R(t.x + t.w + 5, t.y - 2, .5, 18, "#495057");
+  const kurve = [9, 7, 8, 5, 4, 2];
+  kurve.forEach((v, i) => { R(t.x + t.w + 2 + i * 1.3, t.y - 14 + v, 1.3, .6, "#e03131"); });
+  P(t.x + t.w + 8.5, t.y - 13, "#e03131"); P(t.x + t.w + 8, t.y - 12.5, "#e03131");
+  for (let i = 0; i < 3; i++) R(t.x + t.w + 2, t.y - 5 + i * 1.2, 6 - i * 1.5, .4, "#adb5bd");
+  // Chefsessel blau
+  R(t.cx - 7, t.y - 15, 14, 13, "#1864ab"); R(t.cx - 7, t.y - 15, 14, 1, "rgba(255,255,255,.3)"); R(t.cx - 8, t.y - 9, 1, 6, "#0b3d6e"); R(t.cx + 7, t.y - 9, 1, 6, "#0b3d6e");
+  if (sitzt) m.zeichne();
+  // dunkelblauer Tisch mit hellblauer Kante
+  R(t.x, t.y, t.w, 3, "#364fc7"); R(t.x, t.y, t.w, .5, "#748ffc"); R(t.x, t.y + 3, t.w, 8, "#1b2a6b"); R(t.x, t.y + 10.5, t.w, .5, "#74c0fc");
+  R(t.x + 2, t.y + 11, 2, 5, "#10194a"); R(t.x + t.w - 4, t.y + 11, 2, 5, "#10194a");
+  // Bildschirm mit wachsendem Balkendiagramm
+  R(t.x + 1, t.y - 12, 16, 11, "#212529"); R(t.x + 2, t.y - 11, 14, 9, "#0b1020");
+  for (let i = 0; i < 5; i++) { const h = 2 + Math.round((Math.sin(T * 1.5 + i * 1.1) + 1) * 1.5) + i * .8; R(t.x + 3 + i * 2.6, t.y - 2 - h, 1.8, h, ["#4dabf7", "#69db7c", "#ffd43b", "#ff8787", "#b197fc"][i]); }
+  R(t.x + 7, t.y - 1, 4, 1, "#212529");
+  // Torte, Taschenrechner, Zettelstapel
+  const tx = t.x + 21, ty = t.y - 3;
+  R(tx - 2, ty - 1.5, 4, 3, "#4dabf7"); R(tx - 1.5, ty - 2, 3, 4, "#4dabf7"); R(tx, ty - 2, 2, 2, "#ff8787"); R(tx, ty - 1.5, 1.5, 1.5, "#ff8787"); R(tx - 2, ty, 2, 1.5, "#ffd43b");
+  R(t.x + 25, t.y - 4, 4, 4, "#495057"); R(t.x + 25.5, t.y - 3.5, 3, 1, "#a9e34b"); for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) P(t.x + 25.5 + k * 1.5, t.y - 2 + i, "#dee2e6");
+  for (let i = 0; i < 3; i++) R(t.x + 18 + i * .3, t.y - 1.5 - i, 5, 1, i % 2 ? "#f8f9fa" : "#e9ecef");
+  if (m) { const nw = txtW(m.L.name), bw = nw + 4, bx = t.cx - bw / 2; R(bx, t.y + 4, bw, 6, "#e7f5ff"); U(bx, t.y + 4, bw, 6, "rgba(0,0,0,.35)"); txt(m.L.name, t.cx - nw / 2, t.y + 4.5, DUNKEL); }
+}
 function zeichneSondertisch(t, m) {
+  if (t.spezial === "stats") return zeichneStatistikTisch(t, m);
   const pia = t.spezial === "design", sitzt = m && m.imSitz && !m.weg.length;
   const akzent = pia ? "#e64980" : "#0ca678";
   R(t.x - 5, t.y + 1, t.w + 10, 18, pia ? "rgba(230,73,128,.22)" : "rgba(12,166,120,.2)");          // Teppich
@@ -1147,7 +1215,7 @@ function zeichneTisch(t, m) {
   if (t.katze) katze.zeichne();
   // Namensschild
   if (m) { // Namensschild mit Projektname
-    const projekt = m === clawdi ? S.canvas.plate_claude : m.daten.rolle === "design" ? S.canvas.plate_design : m.daten.rolle === "hr" ? S.canvas.plate_hr : (m.daten.tisch || m.daten.name), nw = txtW(m.L.name), pw = txtW(projekt, .5), bw = Math.min(t.w + 6, Math.max(nw, pw) + 4);
+    const projekt = m === clawdi ? S.canvas.plate_claude : m.daten.rolle === "design" ? S.canvas.plate_design : m.daten.rolle === "hr" ? S.canvas.plate_hr : m.daten.rolle === "stats" ? S.canvas.plate_stats : (m.daten.tisch || m.daten.name), nw = txtW(m.L.name), pw = txtW(projekt, .5), bw = Math.min(t.w + 6, Math.max(nw, pw) + 4);
     const bx = t.cx - bw / 2, schrift = stil === "neon" ? "#5ef1ff" : DUNKEL;
     R(bx, t.y + 4, bw, 10, ST.schild); U(bx, t.y + 4, bw, 10, "rgba(0,0,0,.35)"); R(bx, t.y + 4, bw, .5, "rgba(255,255,255,.4)");
     txt(m.L.name, t.cx - nw / 2, t.y + 5, schrift);
@@ -1518,7 +1586,7 @@ async function ladeDaten(frisch = false, knopf = false) {
   clawdiArbeitet = (d.laeufe || []).some(l => ["start", "suche", "laeuft"].includes(l.status));
   const projekte = d.projekte.slice(0, 20);
   const sollAnzahl = projekte.length + 1;   // Raster: Projekte + Clawdi, dazu kommen die zwei Sondertische
-  if (tische.length !== sollAnzahl + 2) { verteileTische(sollAnzahl); alle = []; }
+  if (tische.length !== sollAnzahl + SONDERTISCHE.length) { verteileTische(sollAnzahl); alle = []; }
   const neu = [];
   projekte.forEach((p, i) => {
     let m = alle.find(m => m.daten.name === p.name);
@@ -1537,6 +1605,9 @@ async function ladeDaten(frisch = false, knopf = false) {
   const hd = { name: S.panel.hr_dept, rolle: "hr", ziel: "General", zustand: "laeuft", status: S.panel.hr_status, aufgaben: [], jobs: [], auftraege: offenMit(/^(project idea|projektidee)/i) };
   personal = alle.find(m => m.daten.rolle === "hr") || new Mitarbeiter(hd, PERSONAL, tische[projekte.length + 2]);
   personal.daten = hd; personal.tisch = tische[projekte.length + 2]; neu.push(personal);
+  const sd = { name: S.panel.stats_dept, rolle: "stats", ziel: "General", zustand: "laeuft", status: S.panel.stats_status, aufgaben: [], jobs: [] };
+  statistiker = alle.find(m => m.daten.rolle === "stats") || new Mitarbeiter(sd, STATISTIKER, tische[projekte.length + 3]);
+  statistiker.daten = sd; statistiker.tisch = tische[projekte.length + 3]; neu.push(statistiker);
   // neue Projekte: Hilde holt den neuen Kollegen an der Tür ab
   let bekannt = null; try { bekannt = JSON.parse(lies("bekannt", "null")); } catch (e) {}
   if (Array.isArray(bekannt)) for (const m of neu) if (!m.daten.rolle && !m.daten.claude && !bekannt.includes(m.daten.name) && !alle.includes(m)) einstellen(m);
@@ -1629,8 +1700,112 @@ function zeigePutzPanel() {
     ladeDaten();
   };
 }
+async function sendeForm(url, werte) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(werte).toString() }).catch(() => null);
+  if (!r || !r.ok) { alert(S.msg.save_failed); return null; }
+  return r;
+}
+function zeigeStatsPanel(m) {
+  offenesPanel = m;
+  const P = S.panel, st = (aktuelleDaten && aktuelleDaten.stats) || {}, g = st.geld || {}, L = m.L;
+  const eur = v => (Math.round((v || 0) * 100) / 100).toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  const vz = v => `<span class="${v >= 0 ? "plus" : "minus"}">${v >= 0 ? "+" : ""}${eur(v)}</span>`;
+  const zahl = v => (v || 0).toLocaleString("de-AT");
+  const projOpt = [...(st.projekte || []), "General"].map(p => `<option>${esc(p)}</option>`).join("");
+  let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
+    <div class="zeile">${P.department}: <b>${esc(P.stats_dept)}</b> · ${P.birthday}: ${gbText(L)}</div><div class="zeile">${esc(P.stats_status)}</div>`;
+  // Geld
+  html += `<h3>${P.st_money}</h3><div class="kacheln">
+    <div class="kachel">${P.st_month_in}<b class="plus">${eur(g.monat_ein)}</b></div>
+    <div class="kachel">${P.st_month_out}<b class="minus">${eur(g.monat_aus)}</b></div>
+    <div class="kachel">${P.st_month_net}<b>${vz((g.monat_ein || 0) - (g.monat_aus || 0))}</b></div>
+    <div class="kachel">${P.st_fixed}<b class="minus">${eur(g.fixkosten)}</b></div>
+    <div class="kachel">${P.st_30}<b>${vz(g.tage30_netto || 0)}</b></div>
+    <div class="kachel">${P.st_avg3}<b>${vz(g.schnitt3 || 0)}</b></div></div>`;
+  const pp = Object.entries(g.pro_projekt || {});
+  if (pp.length) html += `<table><tr><th>${P.st_project}</th><th>${P.st_in30}</th><th>${P.st_out30}</th><th>${P.st_total}</th></tr>` +
+    pp.map(([p, w]) => `<tr><td>${esc(p)}</td><td class="plus">${eur(w.ein30)}</td><td class="minus">${eur(w.aus30)}</td><td>${vz(w.ein - w.aus)}</td></tr>`).join("") + "</table>";
+  const abos = g.abos || [];
+  html += `<p class="leer">${P.st_subs}: ` + (abos.length ? "" : esc(P.st_no_subs)) + "</p>" + (abos.length ? "<ul>" + abos.map(a => `<li><span style="flex:1">${esc(a.notiz || a.projekt)} · ${esc(a.projekt)} · ${a.art === "einnahme" ? "+" : "-"}${a.betrag} ${a.waehrung} / ${P.st_month_short}</span><button class="lk" data-ende="${a.id}">${P.st_end}</button></li>`).join("") + "</ul>" : "");
+  const notizen = abos.map(a => (a.notiz || "").toLowerCase()).join(" ");
+  const vorschlaege = [["Claude Pro", 20, "USD"], ["ElevenLabs Creator", 22, "USD"]].filter(([n]) => !notizen.includes(n.split(" ")[0].toLowerCase()));
+  if (vorschlaege.length) html += `<span class="lks">` + vorschlaege.map(([n, b, w]) => `<button class="lk" data-abo="${esc(n)}" data-betrag="${b}" data-waehrung="${w}">+ ${esc(n)} (${b} ${w} / ${P.st_month_short})</button>`).join("") + `</span>`;
+  html += `<form id="buchung" class="nachricht"><input type="date" name="datum" value="${new Date().toISOString().slice(0, 10)}" style="font:inherit;font-size:9px">
+    <select name="projekt">${projOpt}</select><select name="art"><option value="ausgabe">${P.st_expense}</option><option value="einnahme">${P.st_income}</option></select>
+    <input type="text" name="betrag" placeholder="${esc(P.st_amount)}" required style="flex:0 1 70px;min-width:60px"><select name="waehrung"><option>EUR</option><option>USD</option></select>
+    <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="monatlich" style="width:14px;height:14px"> ${P.st_monthly}</label>
+    <input type="text" name="notiz" placeholder="${esc(P.st_note_ph)}"><button class="px">${P.add}</button></form>`;
+  if ((g.letzte || []).length) html += `<p class="leer">${P.st_recent}</p><ul>` + g.letzte.map(b => `<li><span style="flex:1">${esc(b.datum)} · ${esc(b.projekt)} · <span class="${b.art === "einnahme" ? "plus" : "minus"}">${b.art === "einnahme" ? "+" : "-"}${b.betrag} ${b.waehrung}</span>${b.monatlich ? " / " + P.st_month_short : ""} ${esc(b.notiz)}</span><button class="lk" data-weg-buchung="${b.id}">${P.remove}</button></li>`).join("") + "</ul>";
+  // Claude
+  const c = st.claude || {};
+  html += `<h3>${esc(tf(P.st_claude, { plan: st.plan || "?" }))}</h3>`;
+  if (!c.bereit) html += `<p class="leer">${esc(P.st_counting)}</p>`;
+  else {
+    const w = c.woche, v = c.vorwoche, diff = v.aus ? Math.round((w.aus - v.aus) / v.aus * 100) : 0, max = Math.max(1, ...c.verlauf.map(x => x.aus));
+    html += `<div class="kacheln"><div class="kachel">${P.st_c_week}<b>${zahl(w.aus)}</b>${esc(P.st_c_tokens)}</div>
+      <div class="kachel">${P.st_c_vs}<b class="${diff > 0 ? "minus" : "plus"}">${diff > 0 ? "+" : ""}${diff} %</b></div>
+      <div class="kachel">${P.st_c_limits}<b class="${w.limits ? "minus" : "plus"}">${w.limits}</b>${esc(tf(P.st_c_msgs, { n: zahl(w.msgs) }))}</div></div>
+      <div class="balken">${c.verlauf.map(x => `<span title="${esc(x.tag)}: ${zahl(x.aus)}" style="height:${Math.round(x.aus / max * 100)}%"></span>`).join("")}</div>
+      <p class="leer">${esc(P.st_c_14)} · ${esc(tf(P.st_c_opus, { n: c.opus_anteil }))}</p>
+      <p class="leer">${P.st_c_top}: ${c.top.map(x => `${esc(x.projekt)} ${x.anteil} %`).join(", ")}</p>`;
+    if (c.tipps.length) html += `<div class="hinweisbox"><b>${P.st_tips}</b><ul>` + c.tipps.map(k => `<li>💡 ${esc(P.st_tip[k] || k)}</li>`).join("") + "</ul></div>";
+  }
+  // ElevenLabs
+  const e = st.eleven || {};
+  html += `<h3>ElevenLabs</h3>`;
+  if (!e.da) html += `<p class="leer">${esc(P.st_e_none)}</p>`;
+  else if (e.fehler) html += `<p class="leer">${esc(tf(P.st_e_error, { e: e.fehler }))}</p>`;
+  else {
+    html += `<div class="leiste"><span style="width:${Math.min(100, Math.round(e.benutzt / Math.max(1, e.limit) * 100))}%"></span></div>
+      <p class="leer">${esc(tf(P.st_e_used, { used: zahl(e.benutzt), limit: zahl(e.limit), abo: e.abo, reset: e.reset, days: e.tage_rest }))}${e.prognose != null ? " · " + esc(tf(P.st_e_forecast, { n: zahl(e.prognose) })) : ""}</p>`;
+    if (e.vorschlag) html += `<div class="hinweisbox">${esc(tf(P.st_e_left, { n: zahl(e.rest), reset: e.reset }))}<br><button class="px" id="elevenRest">${P.st_e_use}</button></div>`;
+  }
+  // Projektfakten
+  const fk = st.fakten || [];
+  if (fk.length) html += `<h3>${P.st_facts}</h3><table><tr><th>${P.st_project}</th><th>${P.st_f_done}</th><th>${P.st_f_open}</th><th>${P.st_f_made}</th><th>${P.st_f_runs}</th></tr>` +
+    fk.map(f => `<tr><td>${esc(f.projekt)}${f.pause ? " 💤" : ""}</td><td>${f.fertig7} / ${f.fertig30}</td><td>${f.offen}${f.claude_offen ? " + " + f.claude_offen + " 🤖" : ""}</td><td>${f.inhalte}${f.inhalt_zuletzt ? " (" + esc(f.inhalt_zuletzt) + ")" : ""}</td><td>${f.laeufe}</td></tr>`).join("") +
+    `</table><p class="leer">${esc(P.st_f_legend)}</p>`;
+  // Kennzahlen
+  const kz = g.kennzahlen || [];
+  html += `<h3>${P.st_kpis}</h3>` + (kz.length ? "<ul>" + kz.map(k => `<li><span style="flex:1">${esc(k.projekt)} · ${esc(k.name)}: <b>${zahl(k.wert)}</b>${k.diff != null ? ` <span class="${k.diff >= 0 ? "plus" : "minus"}">(${k.diff >= 0 ? "+" : ""}${zahl(k.diff)})</span>` : ""} <span class="leer">${esc(k.datum)}</span></span></li>`).join("") + "</ul>" : `<p class="leer">${esc(P.st_kpi_none)}</p>`) +
+    `<form id="kennzahl" class="nachricht"><select name="projekt">${projOpt}</select><input type="text" name="name" list="kzNamen" placeholder="${esc(P.st_kpi_name)}" required style="flex:0 1 110px;min-width:90px">
+    <datalist id="kzNamen">${P.st_kpi_names.map(n => `<option>${esc(n)}</option>`).join("")}</datalist>
+    <input type="text" name="wert" placeholder="${esc(P.st_kpi_value)}" required style="flex:0 1 80px;min-width:60px"><button class="px">${P.add}</button></form>`;
+  // Beratung
+  const ideen = ((aktuelleDaten && aktuelleDaten.claude) || []).filter(a => /^(project idea|projektidee)/i.test(a.text) && !a.fertig);
+  html += `<h3>${P.st_advice}</h3><span class="lks"><button class="px" id="gesamtCheck">${P.st_check}</button></span><p class="leer">${esc(P.st_check_info)}</p>`;
+  if (ideen.length) html += "<ul>" + ideen.map(a => `<li><span style="flex:1">${esc(a.text)}</span><button class="lk" data-bewerte="${esc(a.text)}">${P.assess}</button></li>`).join("") + "</ul>";
+  const dateien = [...(st.berichte || []).map(n => ["berichte", n]), ...(st.bewertungen || []).map(n => ["bewertungen", n])];
+  if (dateien.length) html += `<p class="leer">${P.st_reports}</p><span class="lks">` + dateien.map(([a, n]) => `<button class="lk" data-statdatei="${esc(n)}" data-statart="${a}">${a === "berichte" ? "📊" : "💡"} ${esc(n.replace(/\.md$/, ""))}</button>`).join("") + "</span>";
+  const box = document.getElementById("panelBox"); box.innerHTML = html;
+  document.getElementById("panel").style.display = "flex";
+  document.getElementById("zu").onclick = schliessePanel;
+  const neu = async () => { while (laedt) await new Promise(r => setTimeout(r, 200)); await ladeDaten(); if (offenesPanel === m) zeigeStatsPanel(m); };
+  box.querySelector("#buchung").onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target;
+    if (await sendeForm("/finanz-neu", { datum: f.datum.value, projekt: f.projekt.value, art: f.art.value, betrag: f.betrag.value, waehrung: f.waehrung.value, monatlich: f.monatlich.checked ? "1" : "0", notiz: f.notiz.value })) { ton(TON_MUENZE); m.sag(S.say.stats_noted, 2); neu(); }
+  };
+  box.querySelectorAll("button[data-abo]").forEach(b => b.onclick = async () => {
+    if (await sendeForm("/finanz-neu", { datum: new Date().toISOString().slice(0, 10), projekt: "General", art: "ausgabe", betrag: b.dataset.betrag, waehrung: b.dataset.waehrung, monatlich: "1", notiz: b.dataset.abo })) { ton(TON_MUENZE); neu(); }
+  });
+  box.querySelectorAll("button[data-ende]").forEach(b => b.onclick = async () => { if (confirm(P.st_end_confirm) && await sendeForm("/finanz-weg", { id: b.dataset.ende, beenden: "1" })) neu(); });
+  box.querySelectorAll("button[data-weg-buchung]").forEach(b => b.onclick = async () => { if (confirm(P.st_del_confirm) && await sendeForm("/finanz-weg", { id: b.dataset.wegBuchung, beenden: "0" })) neu(); });
+  box.querySelector("#kennzahl").onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target;
+    if (await sendeForm("/kennzahl-neu", { projekt: f.projekt.value, name: f.name.value, wert: f.wert.value })) { ton(TON_MUENZE); neu(); }
+  };
+  const lauf = async (art, wert = "") => {
+    const r = await sendeForm("/stats-lauf", { art, wert });
+    if (r) { meldung(tf(S.msg.run_started, { todo: esc(art === "check" ? P.st_check : wert || art) }), clawdi); m.sag(S.say.stats_thinking, 2.5); setTimeout(() => ladeDaten(), 1500); }
+  };
+  box.querySelector("#gesamtCheck").onclick = () => lauf("check");
+  box.querySelectorAll("button[data-bewerte]").forEach(b => b.onclick = () => lauf("idee", b.dataset.bewerte));
+  const er = box.querySelector("#elevenRest"); if (er) er.onclick = () => { if (confirm(P.st_e_confirm)) lauf("eleven"); };
+  box.querySelectorAll("button[data-statdatei]").forEach(b => b.onclick = () => sendeForm("/stats-datei", { art: b.dataset.statart, name: b.dataset.statdatei }));
+}
 function zeigePanel(m) {
   if (m === putz) return zeigePutzPanel();
+  if (m && m.daten && m.daten.rolle === "stats") return zeigeStatsPanel(m);
   offenesPanel = m;
   const d = m.daten, L = m.L;
   const knoepfe = a => (a.links || []).map(l => l.art === "web"
@@ -1639,7 +1814,7 @@ function zeigePanel(m) {
   const liste = (arr, leer, fuerClaude = false) => arr.length ? "<ul>" + arr.map(a => `<li><input type="checkbox" data-k="${esc(a.key)}" ${a.fertig ? "checked" : ""}>
     <span><span class="${a.fertig ? "fertig" : ""}">${m === clawdi && a.projekt ? "<b>" + esc(a.projekt) + ":</b> " : ""}${esc(a.text)}${a.spaet ? ' <span class="spaet">' + S.panel.overdue + '</span>' : ""}</span>
     ${a.links && a.links.length ? `<span class="lks">${knoepfe(a)}</span>` : ""}
-    ${a.fertig ? "" : fuerClaude ? `<span class="lks"><button class="lk" data-antworte="${esc(a.key)}">${S.panel.reply}</button><button class="lk" data-kopiere="${esc(a.key)}">${S.panel.copy}</button></span>
+    ${a.fertig ? "" : fuerClaude ? `<span class="lks"><button class="lk" data-antworte="${esc(a.key)}">${S.panel.reply}</button><button class="lk" data-kopiere="${esc(a.key)}">${S.panel.copy}</button>${d.rolle === "hr" ? `<button class="lk" data-bewerte="${esc(a.text)}">🦉 ${S.panel.assess}</button>` : ""}</span>
       <form class="antwortClaude" data-k="${esc(a.key)}" data-projekt="${esc(a.projekt)}" data-todo="${esc(a.text)}" style="display:none"><input type="text" placeholder="${esc(S.panel.reply_ph)}" required><button class="px">${S.panel.send}</button><span class="leer" style="flex-basis:100%">${esc(S.panel.reply_starts)}</span></form>` : autoHinweis(a)}
     ${a.frage && !a.fertig ? `<form class="antwort" data-k="${esc(a.key)}" data-frage="${esc(a.text)}"><input type="text" placeholder="${esc(S.panel.answer_ph)}" required><button class="px">${S.panel.answer}</button></form>` : ""}
     </span></li>`).join("") + "</ul>" : `<p class="leer">${leer}</p>`;
@@ -1649,7 +1824,7 @@ function zeigePanel(m) {
   if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
   else if (d.rolle === "hr") {
     html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
-    const fest = x => x === clawdi || x === designer || x === personal;
+    const fest = x => x === clawdi || x === designer || x === personal || x === statistiker;
     html += `<h3>${S.panel.hr_team}</h3><ul>` + alle.filter(x => !x.gekuendigt).map(x => `<li><span style="flex:1">${esc(x.L.name)} <span class="leer">(${esc(ARTNAME[x.L.art] || "")}) · ${esc(x === clawdi ? S.panel.claude_todos : x.daten.name)} · ${S.panel.birthday} ${gbText(x.L)}</span></span>${fest(x) ? "" : `<button class="lk" data-feuern="${esc(x.daten.name)}">${S.panel.fire}</button>`}</li>`).join("") + "</ul>";
     const alt = (aktuelleDaten && aktuelleDaten.archiv) || [];
     html += `<h3>${S.panel.former}</h3>` + (alt.length ? "<ul>" + alt.map(a => `<li><span style="flex:1">${esc(a.name)}</span><button class="lk" data-zurueck="${esc(a.name)}">${S.panel.rehire}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(S.panel.former_none)}</p>`);
@@ -1745,6 +1920,10 @@ function zeigePanel(m) {
       if (neu) { neu.sag(tf(S.say.renamed, { name: neu.L.name.toUpperCase() }), 2.5); zeigePanel(neu); }
     };
   }
+  // Hilde: Idee von Prof. Uhu bewerten lassen
+  box.querySelectorAll("button[data-bewerte]").forEach(b => b.onclick = async () => {
+    if (await sendeForm("/stats-lauf", { art: "idee", wert: b.dataset.bewerte })) { meldung(tf(S.msg.run_started, { todo: esc(b.dataset.bewerte) }), clawdi); if (statistiker) statistiker.sag(S.say.stats_thinking, 2.5); }
+  });
   // Automatisieren lassen: wird ein Claude-ToDo
   box.querySelectorAll("button[data-auto]").forEach(b => b.onclick = () => anClaude(m, tf(b.dataset.sicher ? S.panel.prefix_automate : S.panel.prefix_auto_q, { text: b.dataset.auto })));
   // regelmäßige Aufgabe entfernen

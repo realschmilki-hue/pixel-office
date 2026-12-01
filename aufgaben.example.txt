@@ -1,5 +1,5 @@
 # Your tasks. One per line:  When | Project | Task [| Claude] [| link] [| folder]
-# When: daily, weekdays, monday / monday,thursday, or a date like 2026-12-11 (stays until checked off)
+# When: daily, weekdays, monday / monday,thursday, or a date like 2026-12-15 (stays until checked off)
 # "| Claude" at the end = a to-do for Claude instead of you
 # Links (web address or C:\folder) become buttons in the office.
 
@@ -7,5 +7,5 @@ daily | My Blog | Answer new comments | https://example.com/admin
 weekdays | General | Check the inbox | https://mail.google.com
 monday | Newsletter | Write this week's issue | https://example.com/newsletter
 friday | My Blog | Plan next week's post
-2026-12-11 | Old Shop | Decide: close the shop or restart it? | https://shop.example.com
+2026-12-15 | Old Shop | Decide: close the shop or restart it? | https://shop.example.com
 daily | My Blog | Fix the broken image on the About page | Claude
