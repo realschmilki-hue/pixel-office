@@ -1416,6 +1416,14 @@ class Anfrage(BaseHTTPRequestHandler):
                 return self._antwort(400, fehler)
             sync_im_hintergrund()
             return self._antwort(200, "ok")
+        if self.path == "/einstellung" and "event_minutes" in daten:
+            try:
+                minuten = max(0, min(1440, int(daten["event_minutes"])))
+            except ValueError:
+                return self._antwort(400, "bad number")
+            setze_einstellung("office", "event_minutes", str(minuten))
+            if not daten.get("sprache"):
+                return self._antwort(200, "ok")
         if self.path == "/einstellung" and daten.get("sprache"):
             code = daten["sprache"]
             if code not in [k for k, _ in sprachen()]:

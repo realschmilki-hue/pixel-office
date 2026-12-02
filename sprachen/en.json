@@ -21,7 +21,8 @@
       "zoo": "Zoo",
       "hoelle": "Hell",
       "himmel": "Heaven",
-      "west": "Westside 90s"
+      "west": "Westside 90s",
+      "park": "Theme park"
     },
     "months": [
       "January",
@@ -61,7 +62,9 @@
     },
     "restart": "RESTART",
     "restart_tip": "Restart the Pixel Office program (e.g. after design changes)",
-    "restarting": "RESTARTING..."
+    "restarting": "RESTARTING...",
+    "settings": "SETTINGS",
+    "settings_tip": "Language and how often office events happen"
   },
   "canvas": {
     "station_sign": "STATION {name}  * DECK 3",
@@ -110,7 +113,8 @@
         "zoo": "Aquarium",
         "hoelle": "Furnace",
         "himmel": "Harp",
-        "west": "Boombox"
+        "west": "Boombox",
+        "park": "Cotton candy cart"
       },
       "tv": "TV: switch channel",
       "table": "Table: order food",
@@ -125,7 +129,8 @@
         "zoo": "Palm and flamingo",
         "hoelle": "Lava hot tub",
         "himmel": "Cloud sofa",
-        "west": "Basketball hoop"
+        "west": "Basketball hoop",
+        "park": "Carousel"
       },
       "dart": "Dartboard",
       "disco": "Neon sign: disco!",
@@ -136,7 +141,8 @@
         "zoo": "Sign: feeding time!",
         "hoelle": "Sign: heat wave!",
         "himmel": "Sign: angel choir!",
-        "west": "Sign: block party!"
+        "west": "Sign: block party!",
+        "park": "Sign: fireworks!"
       }
     },
     "paused": "PAUSE",
@@ -145,7 +151,13 @@
     "zoo_sign": "OFFICE ZOO * FEEDING AT NOON",
     "hell_sign": "HELL INC. * NO REFUNDS",
     "heaven_sign": "CLOUD NINE OFFICES",
-    "west_sign": "WESTSIDE OFFICE * EST. 1993"
+    "west_sign": "WESTSIDE OFFICE * EST. 1993",
+    "park_sign": "FUNLAND OFFICES * RIDE AT YOUR OWN RISK",
+    "roar": "ROAR!",
+    "splash": "SPLASH!",
+    "whoops": "WHOOPS!",
+    "scream": "AAAH!",
+    "cough": "*COUGH*"
   },
   "people": {
     "boss": "Director Walrus",
@@ -250,13 +262,17 @@
     "sleep": [
       "ZZZ...",
       "SNORE",
-      "JUST 5 MORE MINUTES..."
+      "JUST 5 MORE MINUTES...",
+      "ZZZ... FIVE MORE MINUTES...",
+      "ZZZ... DEADLINE... ZZZ"
     ],
     "panic": [
       "OH NO!",
       "WHO BROKE THIS?",
       "IT'S ON FIRE!",
-      "HELP!"
+      "HELP!",
+      "WHO DELETED PRODUCTION?",
+      "THE WIFI IS DOWN!"
     ],
     "soon": [
       "COMING SOON...",
@@ -273,13 +289,19 @@
       "COFFEE IS LIFE",
       "ONE MORE...",
       "AH, THAT'S GOOD",
-      "WHO FINISHED THE POT?"
+      "WHO FINISHED THE POT?",
+      "DECAF? WHO HURT YOU?",
+      "MY BLOOD TYPE IS ESPRESSO.",
+      "THIS IS CUP NUMBER... YES."
     ],
     "gaming": [
       "ONE MORE ROUND!",
       "GG!",
       "LAG!!!",
-      "JUST A QUICK GAME"
+      "JUST A QUICK GAME",
+      "THE LAG MADE ME DO IT.",
+      "I'M NOT LOSING, I'M LEARNING.",
+      "PAUSE! BOSS!"
     ],
     "chats": [
       [
@@ -321,6 +343,36 @@
         "THE BOSS IS COMING TODAY",
         "I'M SICK",
         "YOU'RE STANDING HERE"
+      ],
+      [
+        "DID YOU EAT MY YOGURT?",
+        "WHAT YOGURT?",
+        "EXACTLY."
+      ],
+      [
+        "I FIXED THE BUG!",
+        "WHICH ONE?",
+        "...NOW THERE ARE TWO."
+      ],
+      [
+        "HOW WAS YOUR WEEKEND?",
+        "TOO SHORT.",
+        "SAME."
+      ],
+      [
+        "ARE WE DONE WITH THE MEETING?",
+        "THIS ISN'T A MEETING.",
+        "THEN WHY AM I TIRED?"
+      ],
+      [
+        "I'M WORKING FROM HOME TOMORROW.",
+        "YOU LIVE HERE.",
+        "SHH."
+      ],
+      [
+        "THE PRINTER SAID MY NAME.",
+        "IT DOES THAT.",
+        "I'M SCARED."
       ]
     ],
     "chats_station": [
@@ -522,7 +574,10 @@
       "MIND THE WET FLOOR...",
       "SWISH... SWOSH...",
       "RELAX, I GOT THIS.",
-      "DUST? NOT TODAY."
+      "DUST? NOT TODAY.",
+      "SHINY FLOORS, HAPPY SOULS.",
+      "I'M NOT LAZY, I'M ON ENERGY SAVING MODE.",
+      "MOP LIFE, MAN."
     ],
     "cleaning": "SLOW AND SHINY, MAN!",
     "clean_nothing": "NOTHING TO MOP!",
@@ -563,23 +618,32 @@
       "I NEED SOME FRESH AIR.",
       "BACK IN A MINUTE!",
       "QUICK WALK!",
-      "STRETCHING MY LEGS."
+      "STRETCHING MY LEGS.",
+      "NEED A BREAK, BRB.",
+      "GOING OUT. IF I'M NOT BACK, DELETE MY BROWSER HISTORY.",
+      "OXYGEN BREAK!"
     ],
     "back": {
       "schnee": [
         "BRRR, IT'S SNOWING!",
         "LOOK, SNOW ON MY HEAD!",
-        "SNOWBALL FIGHT LATER?"
+        "SNOWBALL FIGHT LATER?",
+        "I MADE A SNOW ANGEL!",
+        "MY NOSE IS FROZEN."
       ],
       "regen": [
         "SOAKED!",
         "IT'S POURING OUT THERE!",
-        "WHERE IS MY UMBRELLA?"
+        "WHERE IS MY UMBRELLA?",
+        "MY SOCKS ARE SWIMMING.",
+        "I'M NOT WET, I'M MOISTURIZED."
       ],
       "sonne": [
         "LOVELY SUNSHINE!",
         "WHAT A NICE DAY!",
-        "COOL SHADES, RIGHT?"
+        "COOL SHADES, RIGHT?",
+        "VITAMIN D: FULL.",
+        "I SAW A BIRD. BEST WALK EVER."
       ],
       "wind": [
         "SO WINDY!",
@@ -594,7 +658,9 @@
       "weltall": [
         "I FLOATED AWAY... AND CRAWLED BACK ALONG THE HULL!",
         "NEVER AGAIN WITHOUT A ROPE!",
-        "SPACE IS COLD!"
+        "SPACE IS COLD!",
+        "I SPUN AROUND FORTY TIMES!",
+        "THE ISS WAVED AT ME!"
       ],
       "hitze": [
         "A BIT TOASTY OUT THERE.",
@@ -605,8 +671,106 @@
         "WALKED ON CLOUDS!",
         "FOUND A FEATHER!",
         "SO FLUFFY OUT THERE!"
+      ],
+      "schweiss": [
+        "I OUTRAN A LION. NO BIG DEAL.",
+        "SO... THE ZOO HAS A LION NOW.",
+        "NEVER TAKE THE SHORTCUT PAST THE BIG CATS!",
+        "I NEED A SHOWER. AND A HUG."
+      ],
+      "farbe": [
+        "WATER BALLOONS! THEY GOT ME AGAIN!",
+        "THAT LOWRIDER HAS A SUPER SOAKER!",
+        "I'M A WALKING PAINTING NOW.",
+        "HID BEHIND THE TRASH CAN. DIDN'T HELP."
+      ],
+      "verbrannt": [
+        "SLIGHTLY CRISPY.",
+        "I'M FINE. EVERYTHING IS FINE.",
+        "WELL DONE, NOT MEDIUM.",
+        "NOTE TO SELF: NO WALKS IN HELL."
+      ],
+      "federn": [
+        "I CAN FLY! I MEAN... I COULD.",
+        "DID A LOOP-THE-LOOP!",
+        "LOST SOME FEATHERS UP THERE.",
+        "THE ANGELS SAID I FLY LIKE A FRIDGE."
+      ],
+      "qualm": [
+        "JUST ONE, I SWEAR.",
+        "*COUGH* BACK TO WORK.",
+        "THE FRESHEST AIR IN VIENNA.",
+        "THE KELLNER STOLE MY LIGHTER."
+      ],
+      "verletzt": [
+        "WHO PUT A HOLE IN THE SIDEWALK?",
+        "I'M OKAY! MOSTLY.",
+        "FELL DOWN THREE FLOORS. STILL ON TIME.",
+        "OUCH. BUT I FOUND A EURO."
+      ],
+      "schwindlig": [
+        "THE ROOM IS SPINNING...",
+        "AGAIN! NO, WAIT. NEVER AGAIN.",
+        "I LEFT MY STOMACH ON LOOP NUMBER TWO.",
+        "BEST. LUNCH BREAK. EVER."
       ]
-    }
+    },
+    "space_spin": [
+      "WHICH WAY IS UP?!",
+      "I'M A HUMAN FIDGET SPINNER!",
+      "HELLO? CONTROL? I'M SPINNING!"
+    ],
+    "lion_chase": [
+      "NICE KITTY! NICE KITTY!",
+      "RUN!!!",
+      "I'M NOT LUNCH!"
+    ],
+    "duck": [
+      "DUCK!",
+      "TAKE COVER!",
+      "NOT THE NEW SHIRT!"
+    ],
+    "burning": [
+      "HOT HOT HOT!",
+      "IT'S FINE. IT'S FINE.",
+      "MY HAIR!!!"
+    ],
+    "flying": [
+      "WHEEE, WINGS!",
+      "LOOK MA, NO PLANE!",
+      "I'M A BIRD NOW!"
+    ],
+    "smoking": [
+      "*PUFF*",
+      "JUST FIVE MINUTES...",
+      "BREATHE IN, STRESS OUT."
+    ],
+    "coaster": [
+      "WHEEEEE!",
+      "I WANT TO GET OFF!",
+      "AGAIN! AGAIN!"
+    ],
+    "go_home": [
+      "I JUST WANT TO GO HOME...",
+      "IS IT FRIDAY YET?",
+      "ONE MORE STEP AND I'M ON THE BUS..."
+    ],
+    "fireworks": [
+      "OOOH!",
+      "AAAH!",
+      "PRETTY!",
+      "BEST JOB EVER!"
+    ],
+    "cleaner_dirt": [
+      "WHO TRACKED MUD IN HERE, MAN?",
+      "FOOTPRINTS... CHILL, I GOT IT.",
+      "TIME FOR MY LITTLE BUDDY."
+    ],
+    "mop_human": [
+      "BLUB!",
+      "NOT AGAIN...",
+      "I HAD DREAMS ONCE."
+    ]
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -926,5 +1090,15 @@
     "fired_jobs": "Project {project} was archived (team member let go). Its automatic jobs still run: {jobs}. Should I stop them?",
     "archived_list": "Archived (team member let go): {names}. Rehire in the office at Hilde (HR).",
     "ledger_head": "# Done: {project}\n\nEverything that is finished and published. Claude reads this list before making new things, so nothing is made twice."
+  },
+  "settings": {
+    "language": "Language",
+    "events": "Office events (boss visit, UFO, pizza, ...)",
+    "events_help": "At most one surprise event in this time. Clicking things in the office still starts them right away.",
+    "every": "at most every {n} minutes",
+    "events_off": "off (only when I click)",
+    "save": "SAVE",
+    "saved": "Settings saved",
+    "failed": "Could not save the settings"
   }
 }
