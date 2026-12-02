@@ -157,7 +157,9 @@
     "splash": "SPLASH!",
     "whoops": "WHOOPS!",
     "scream": "AAAH!",
-    "cough": "*COUGH*"
+    "cough": "*COUGH*",
+    "tilt": "TILT!",
+    "goal": "GOAL!"
   },
   "people": {
     "boss": "Director Walrus",
@@ -770,7 +772,24 @@
       "BLUB!",
       "NOT AGAIN...",
       "I HAD DREAMS ONCE."
-    ]
+    ],
+    "arcade_go": [
+      "GAME ROOM, BRB!",
+      "ONE QUICK ROUND...",
+      "TIME TO BEAT THAT HIGHSCORE!",
+      "BREAK? ARCADE!"
+    ],
+    "arcade": [
+      "COME ON, COME ON!",
+      "NEW RECORD INCOMING!",
+      "THIS MACHINE IS RIGGED!",
+      "JUST ONE MORE COIN!",
+      "GOAL!!!",
+      "I'M IN THE ZONE!"
+    ],
+    "highscore": "NEW HIGHSCORE! BOW BEFORE ME!",
+    "office_new": "NEW OFFICE: {name}! MOVE SOME DESKS IN.",
+    "desks_done": "LOOKS GREAT! TEAMWORK!"
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -1100,5 +1119,72 @@
     "save": "SAVE",
     "saved": "Settings saved",
     "failed": "Could not save the settings"
+  },
+  "rooms": {
+    "main": "Main office",
+    "game_room": "Game room",
+    "all": "Everything",
+    "view": "VIEW",
+    "view_tip": "Jump to a room. Drag the office with the mouse to move around, use the mouse wheel to zoom.",
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out",
+    "game_sign": "GAME ROOM",
+    "kicker": "Table football",
+    "offices": "Offices",
+    "no_offices": "No extra offices yet. Create one below, then move desks into it.",
+    "desks": "{n} desks",
+    "show": "SHOW",
+    "remove": "REMOVE",
+    "name_ph": "Name of the new office",
+    "add": "CREATE OFFICE",
+    "looks": {
+      "classic": "Classic",
+      "cozy": "Cozy (warm, rug, lamps)",
+      "cool": "Cool (blue, whiteboard)",
+      "jungle": "Jungle (lots of plants)",
+      "night": "Night owl (dark, fairy lights)"
+    },
+    "arrange": "ARRANGE DESKS",
+    "reset": "RESET DESKS",
+    "arrange_help": "Arrange desks: drag any desk to a new spot, also into another office (the offices are below the main office). Build groups as you like. Saved in this browser.",
+    "arrange_bar": "Drag desks to a new spot (also into other offices). Red frame = not a free spot.",
+    "done": "DONE",
+    "bad_spot": "That spot doesn't work (too close to another desk or not on the floor). The desk went back.",
+    "remove_confirm": "Remove the office \"{name}\"? Its desks go back to the main office.",
+    "reset_confirm": "Put all desks back to their normal places?"
+  },
+  "games": {
+    "mole": {
+      "name": "WHACK-A-MOLE",
+      "short": "WHACK!",
+      "help": "Click the moles before they hide. Golden ones give extra points. Don't hit the boss! 30 seconds.",
+      "short_help": "CLICK TO START"
+    },
+    "jump": {
+      "name": "OFFICE DASH",
+      "short": "DASH!",
+      "help": "Jump over boxes, printers and plants with a click, SPACE or arrow up. Collect coins. Careful: don't jump into paper planes!",
+      "short_help": "CLICK OR SPACE"
+    },
+    "pinball": {
+      "name": "Pinball (just for fun)",
+      "short": "PINBALL"
+    },
+    "board": "HIGHSCORES",
+    "top": "Best scores",
+    "play": "PLAY",
+    "start": "READY?",
+    "over": "GAME OVER",
+    "score": "SCORE {n}",
+    "score_time": "SCORE {n} · TIME {s}",
+    "score_only": "SCORE {n}",
+    "name_ph": "Your name",
+    "save": "SAVE SCORE",
+    "again": "PLAY AGAIN",
+    "you": "YOU",
+    "saved": "Saved! You are on place {n}.",
+    "not_top": "Not in the top 10 this time. Try again!",
+    "empty": "No scores yet. Be the first!",
+    "boss_hit": "OUCH, THE BOSS!"
   }
 }

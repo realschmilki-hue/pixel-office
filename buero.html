@@ -14,6 +14,8 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:#fff;
   background:#000c;z-index:5;font-size:10px}
 #leiste .titel{font-size:12px;margin-right:auto;white-space:nowrap}
 #leiste .uhr{color:#bbb;white-space:nowrap}
+@media (max-width:1400px){#leiste .uhr{display:none}}
+@media (max-width:1100px){#leiste .titel{display:none}}
 #leiste select.px{appearance:none;-webkit-appearance:none;padding-right:20px;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);
   background-position:calc(100% - 10px) 50%,calc(100% - 6px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 #leiste select.px option{background:#2a2838;color:#fff}
@@ -68,6 +70,8 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #panel form input[type=text]{flex:1;min-width:160px;font:inherit;font-size:9px;padding:6px;border:2px solid var(--rand);background:#fff}
 #panel form select{font:inherit;font-size:9px;border:2px solid var(--rand);background:#fff;padding:4px}
 #panel form .px{font-size:8px;padding:5px 7px}
+#einrichtLeiste{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:7;display:none;gap:10px;align-items:center;background:#1b1a22;color:#fff;border:2px solid #ffd43b;padding:8px 12px;font-size:9px}
+#spielListe ol{margin:4px 0 0 18px;padding:0}#spielListe li{display:list-item;padding:2px 0}
 #panel select.px{background:#1b1a22;color:#fff;border:2px solid #fff;font-size:8px;padding:4px;max-width:100%}
 </style>
 </head>
@@ -77,6 +81,8 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
   <span class="uhr" id="uhr"></span>
   <button class="px" id="neuKnopf"></button>
   <select class="px" id="stilWahl"></select>
+  <select class="px" id="raumWahl"></select>
+  <button class="px" id="zoomRaus">-</button><button class="px" id="zoomRein">+</button>
   <select class="px" id="sprachWahl"></select>
   <button class="px" id="tonKnopf"></button>
   <button class="px" id="einstKnopf"></button>
@@ -84,6 +90,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
   <a class="px" href="/uebersicht" id="uebersichtLink"></a>
 </div>
 <div id="banner"></div>
+<div id="einrichtLeiste"><span id="einrichtText"></span><button class="px" id="einrichtFertig"></button></div>
 <div id="meldungen"></div>
 <div id="buehne"><canvas id="c" width="384" height="216"></canvas></div>
 <div id="panel"><div class="box" id="panelBox"></div></div>
@@ -277,8 +284,10 @@ function imFenster(x, y) {
   return false;
 }
 
-const hintergrund = document.createElement("canvas");
+const hintergrund = document.createElement("canvas"), spielHG = document.createElement("canvas");
+let nebenRaum = false;
 function baueHintergrund() {
+  baueSpielHG();
   hintergrund.width = W * K; hintergrund.height = H * K;
   const h = hintergrund.getContext("2d"), r = zufall(42);
   const F = (x, y, w, hh, c) => rr(h, x, y, w, hh, c);
@@ -432,7 +441,7 @@ function zeichneFenster() {
       if (imFenster(x, y)) P(x, y, "#ffffff");
     }
   }
-  if (FEST.silvester || feuerwerk.length || T < (spezial.parkFwBis || 0)) {
+  if (!nebenRaum && (FEST.silvester || feuerwerk.length || T < (spezial.parkFwBis || 0))) {
     if ((FEST.silvester || T < (spezial.parkFwBis || 0)) && Math.random() < (FEST.silvester ? .03 : .12)) feuerwerk.push({ x: rnd(36, 226), y: rnd(12, 28), t: 0, c: pick(["#ff6b6b", "#ffe066", "#74c0fc", "#b197fc", "#69db7c"]) });
     feuerwerk = feuerwerk.filter(b => (b.t += 1 / 60) < 1.4);
     for (const b of feuerwerk) for (let i = 0; i < 12; i++) {
@@ -441,7 +450,7 @@ function zeichneFenster() {
     }
   }
   zeichneFensterWetter();
-  zeichneHimmel();
+  if (!nebenRaum) zeichneHimmel();
   // Rahmen
   for (const f of FENSTER) {
     if (stil === "station") {
@@ -705,7 +714,7 @@ function ecken(weg, sx, sy, genau = false) {
   }
   return aus;
 }
-function route(f, z) {
+function routeImRaum(f, z) {
   const p = []; let x = f.x, y = f.y;
   if (f.imSitz && f.tisch) { p.push({ x: f.tisch.x - 5, y: f.tisch.sitzY }, { x: f.tisch.x - 5, y: f.tisch.gangY }); x = f.tisch.x - 5; y = f.tisch.gangY; f.imSitz = false; }
   if (z.sitz || z.x < FLUR_X - 4) {
@@ -720,6 +729,105 @@ function route(f, z) {
   }
   return p;
 }
+/* ================================================================ Räume, Flur und Kamera
+   Hauptbüro bei (0,0), links ein Flur, links davon das Spielzimmer, weitere Büros (von Hilde) unter dem Hauptbüro.
+   Alle Räume haben links eine Seitentür zum Flur, das Spielzimmer hat sie rechts. */
+const FLUR_B = 48, FLUR_MX = -FLUR_B / 2, RAUM_ABSTAND = 24, SPIEL_OX = -(W + FLUR_B);
+const TUER_L = { x: 4, y: 64 }, TUER_SPIEL = { x: W - 4, y: 64 };
+let extraRaeume = [];
+try { extraRaeume = JSON.parse(lies("raeume", "[]")) || []; } catch (e) { extraRaeume = []; }
+function raeume() {
+  return [{ id: "haupt", art: "buero", ox: 0, oy: 0 }, { id: "spiel", art: "spiel", ox: SPIEL_OX, oy: 0 },
+    ...extraRaeume.map((r, i) => ({ ...r, art: "buero", extra: true, ox: 0, oy: (i + 1) * (H + RAUM_ABSTAND) }))];
+}
+let RAEUME = raeume();
+function raumBei(x, y) { return RAEUME.find(r => x >= r.ox && x < r.ox + W && y >= r.oy && y < r.oy + H) || null; }
+function weltUnten() { return Math.max(...RAEUME.map(r => r.oy + H)); }
+function lokalTisch(t, r) { return t && { ...t, x: t.x - r.ox, cx: t.cx - r.ox, y: t.y - r.oy, sitzY: t.sitzY - r.oy, gangY: t.gangY - r.oy }; }
+function inRaum(f, z, r) {   // Weg innerhalb eines Raums, in Weltkoordinaten
+  if (r.art === "spiel") { f.imSitz = false; return [{ x: z.x, y: z.y }]; }
+  const lf = { x: f.x - r.ox, y: f.y - r.oy, imSitz: f.imSitz, tisch: lokalTisch(f.tisch, r) };
+  const lz = z.sitz ? { sitz: true, tisch: lokalTisch(z.tisch, r), x: z.x - r.ox, y: z.y - r.oy } : { x: z.x - r.ox, y: z.y - r.oy };
+  const p = routeImRaum(lf, lz); if (!lf.imSitz) f.imSitz = false;
+  return p.map(q => ({ x: q.x + r.ox, y: q.y + r.oy }));
+}
+function tuerVon(r) { const t = r.art === "spiel" ? TUER_SPIEL : TUER_L; return { x: t.x + r.ox, y: t.y + r.oy }; }
+function route(f, z) {
+  const zx = z.sitz ? z.tisch.cx : z.x, zy = z.sitz ? z.tisch.sitzY : z.y;
+  const ra = raumBei(f.x, f.y), rb = raumBei(zx, zy);
+  if (ra && ra === rb) return inRaum(f, z, ra);
+  const p = [];
+  if (ra) { const t = tuerVon(ra); p.push(...inRaum(f, t, ra), { x: FLUR_MX, y: t.y }); }
+  else { f.imSitz = false; p.push({ x: FLUR_MX, y: f.y }); }
+  if (rb) { const t = tuerVon(rb); p.push({ x: FLUR_MX, y: t.y }, t, ...inRaum({ x: t.x, y: t.y }, z, rb)); }
+  else p.push({ x: FLUR_MX, y: zy }, { x: zx, y: zy });
+  return p;
+}
+// Kamera: Zoom und Verschieben (Mausrad, Ziehen, Knöpfe)
+let kam = { z: 1, x: 0, y: 0 }, kamZiel = null, kamMerkT = 0;
+try { const k = JSON.parse(lies("kamera", "null")); if (k && isFinite(k.z) && isFinite(k.x) && isFinite(k.y)) kam = k; } catch (e) {}
+function kamGrenzen(k = kam) {
+  const x0 = SPIEL_OX - 12, x1 = W + 12, y0 = -10, y1 = weltUnten() + 10;
+  const zMin = Math.max(.2, Math.min(W / (x1 - x0), H / (y1 - y0)));
+  k.z = clamp(k.z, zMin, 3); if (Math.abs(k.z - 1) < .06) k.z = 1;
+  const vw = W / k.z, vh = H / k.z;
+  k.x = vw >= x1 - x0 ? (x0 + x1 - vw) / 2 : clamp(k.x, x0, x1 - vw);
+  k.y = vh >= y1 - y0 ? (y0 + y1 - vh) / 2 : clamp(k.y, y0, y1 - vh);
+  return k;
+}
+kamGrenzen();
+function merkKam() { merk("kamera", JSON.stringify(kam)); }
+function zuWelt(e) {
+  const r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * W, sy = (e.clientY - r.top) / r.height * H;
+  return { x: kam.x + sx / kam.z, y: kam.y + sy / kam.z, sx, sy };
+}
+function zoome(f, sx = W / 2, sy = H / 2) {
+  const wx = kam.x + sx / kam.z, wy = kam.y + sy / kam.z;
+  kam.z *= f; kamGrenzen(); kam.x = wx - sx / kam.z; kam.y = wy - sy / kam.z; kamGrenzen(); kamZiel = null; merkKam();
+}
+function fahreZu(r) { kamZiel = r === "alle" ? { z: .01, x: 0, y: 0 } : { z: 1, x: r.ox, y: r.oy }; }
+function kamSchritt(dt) {
+  if (!kamZiel) return;
+  const z = kamGrenzen({ ...kamZiel }), a = Math.min(1, dt * 6);
+  kam.z += (z.z - kam.z) * a; kam.x += (z.x - kam.x) * a; kam.y += (z.y - kam.y) * a;
+  if (Math.abs(z.z - kam.z) < .003 && Math.abs(z.x - kam.x) < .4 && Math.abs(z.y - kam.y) < .4) { kam = { z: z.z, x: z.x, y: z.y }; kamZiel = null; merkKam(); }
+}
+// Tische verschieben (Hilde: "Tische anordnen"), gespeichert im Browser
+let einrichten = false, layout = {};
+try { layout = JSON.parse(lies("tische2", "{}")) || {}; } catch (e) { layout = {}; }
+function tischKey(m) { return m.daten.rolle || (m.daten.claude ? "claude" : m.daten.name); }
+function setzeTisch(t, x, y, m) {
+  t.x = x; t.y = y; t.cx = x + Math.floor(t.w / 2); t.sitzY = y + 5; t.gangY = y + 22;
+  if (m && m.imSitz && !m.weg.length) { m.x = t.cx; m.y = t.sitzY; }
+}
+function tischOk(t) {
+  const r = raumBei(t.cx, t.sitzY); if (!r || r.art !== "buero") return false;
+  const lx = t.x - r.ox, ly = t.y - r.oy;
+  if (lx < 8 || lx + t.w > W - 4 || ly < 72 || ly > H - 24) return false;
+  return !tische.some(o => o !== t && t.x < o.x + o.w + 4 && t.x + t.w + 4 > o.x && t.y - 14 < o.y + 18 && t.y + 18 > o.y - 14);
+}
+function wendeLayoutAn() {
+  for (const m of alle) {
+    const t = m.tisch; if (!t) continue;
+    if (!t.basis) t.basis = { x: t.x, y: t.y };
+    let p = layout[tischKey(m)] || t.basis;
+    if (!raumBei(p.x + t.w / 2, p.y + 5)) p = t.basis;
+    if (t.x !== p.x || t.y !== p.y) { setzeTisch(t, p.x, p.y, m); if (m.tun && m.tun.art === "heim") m.heim(); }
+  }
+}
+function legeTischAb(t, alt) {
+  const m = alle.find(m => m.tisch === t);
+  if (!tischOk(t)) { setzeTisch(t, alt.x, alt.y, m); meldung(S.rooms.bad_spot, null); return; }
+  if (m) { layout[tischKey(m)] = { x: t.x, y: t.y }; merk("tische2", JSON.stringify(layout)); if (!m.imSitz || m.weg.length) m.heim(); }
+}
+function einrichtModus(an) {
+  einrichten = an; const l = document.getElementById("einrichtLeiste");
+  l.style.display = an ? "flex" : "none";
+  document.getElementById("einrichtText").textContent = S.rooms.arrange_bar;
+  document.getElementById("einrichtFertig").textContent = S.rooms.done;
+}
+document.getElementById("einrichtFertig").onclick = () => { einrichtModus(false); if (personal) personal.sag(S.say.desks_done, 2.5); };
+
 const ORTE = {
   kaffee: [{ x: 296, y: 66 }, { x: 284, y: 70 }], wasser: [{ x: 330, y: 66 }],
   chat: [{ x: 318, y: 78 }, { x: 336, y: 78 }],
@@ -756,15 +864,17 @@ let blasenWunsch = [];
 function wunschBlase(text, x, y, rot = false, prio = 0, start = 0) { blasenWunsch.push({ text, x, y, rot, prio, start }); }
 function zeichneBlasen() {
   const liste = blasenWunsch.sort((a, b) => b.prio - a.prio || a.start - b.start), platz = [];
-  const frei = (r) => r.x >= 1 && r.y >= 1 && r.x + r.w <= W - 1 && r.y + r.h <= H - 1 &&
-    !platz.some(p => r.x < p.x + p.w + 3 && r.x + r.w + 3 > p.x && r.y < p.y + p.h + 4 && r.y + r.h + 4 > p.y);
   for (const b of liste) {
+    const ra = raumBei(b.x, b.y + 20), g = ra ? { x0: ra.ox, y0: ra.oy, x1: ra.ox + W, y1: ra.oy + H } : { x0: b.x - 80, y0: b.y - 70, x1: b.x + 80, y1: b.y + 40 };
+    const frei = (r) => r.x >= g.x0 + 1 && r.y >= g.y0 + 1 && r.x + r.w <= g.x1 - 1 && r.y + r.h <= g.y1 - 1 &&
+      !platz.some(p => r.x < p.x + p.w + 3 && r.x + r.w + 3 > p.x && r.y < p.y + p.h + 4 && r.y + r.h + 4 > p.y);
+    const GW = g.x1, GH = g.y1, x0 = g.x0, y0 = g.y0;
     const zeilen = umbrechen(b.text, 22), w = Math.max(...zeilen.map(z => txtW(z))) + 6, h = zeilen.length * 8 + 4;
-    const bx0 = clamp(Math.round(b.x - w / 2), 1, W - w - 1), by0 = clamp(Math.round(b.y - h - 4), 1, H - h - 1);
+    const bx0 = clamp(Math.round(b.x - w / 2), x0 + 1, GW - w - 1), by0 = clamp(Math.round(b.y - h - 4), y0 + 1, GH - h - 1);
     let ziel = null;
     for (const dy of [0, -(h + 5), h + 30, -2 * (h + 5)]) {
       for (const dx of [0, -(w / 2 + 4), w / 2 + 4, -(w + 6), w + 6]) {
-        const r = { x: Math.round(clamp(bx0 + dx, 1, W - w - 1)), y: Math.round(by0 + dy), w, h };
+        const r = { x: Math.round(clamp(bx0 + dx, x0 + 1, GW - w - 1)), y: Math.round(by0 + dy), w, h };
         if (frei(r)) { ziel = r; break; }
       }
       if (ziel) break;
@@ -829,6 +939,7 @@ class Mitarbeiter extends Figur {
     if (pizza && r < .9) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 12), pizza.schnitzel ? S.say.yum_schnitzel : S.say.yum_pizza); }
     if (kuchen && r < .35) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 10), S.say.cake); }
     if (Math.random() < .04 && !this.daten.rolle && this !== clawdi) return this.frischeLuft();
+    if (Math.random() < .14 && this !== clawdi) return this.spielen();
     if (r < .4) { const o = freierOrt(ORTE.kaffee, this); if (o) return this.aktiv("drink", o, rnd(4, 8), pick(stil === "beisl" ? KAFFEE_BEISL : KAFFEE)); }
     if (r < .7) { const partner = alle.find(m => m !== this && m.frei && m.kannPause && !m.istChef); if (partner) return starteChat(this, partner); }
     { const o = freierOrt(ORTE.sofa, this); if (o) return this.aktiv("play", o, rnd(12, 24), pick(ZOCKEN)); }
@@ -840,6 +951,17 @@ class Mitarbeiter extends Figur {
     this.sag(pick(S.say.fired_bye), 3);
     if (personal && personal !== this) setTimeout(() => personal.sag(tf(S.say.fired_hr, { name: this.L.name.toUpperCase() }), 3), 700);
     setTimeout(() => { tuerOffenBis = T + 6; this.geheZu(ORTE.tuer, () => { this.fort = true; tuerOffenBis = T + 1.5; dann && dann(); }, 24); }, 1500);
+  }
+  spielen() {   // ab ins Spielzimmer, an einen Automaten oder zum Tischfußball
+    gibFrei(this); this.verlasseChat();
+    const o = freierOrt(SPIELORTE, this); if (!o) { this.naechstePause = T + 20; return; }
+    this.tun = { art: "hin" }; this.sag(pick(S.say.arcade_go), 2);
+    this.geheZu(o, () => { this.tun = { art: "arcade", bis: T + rnd(18, 32), spiel: o.spiel }; this.sag(pick(S.say.arcade), 2.5); }, 26);
+  }
+  spielEnde(spiel) {
+    if (!SPIELE.includes(spiel)) return;
+    const p = spiel === "mole" ? rnd(60, 340) : rnd(40, 650), platz = eintragen(spiel, this.L.name, p);
+    if (platz === 0) { this.sag(S.say.highscore, 3); konfetti(this.x, this.y - 20, 20); }
   }
   frischeLuft() {   // raus an die frische Luft, kommt mit dem Wetter von draußen zurück
     gibFrei(this); this.verlasseChat(); this.tun = { art: "hin" }; this.sag(pick(S.say.fresh_air), 2);
@@ -885,8 +1007,10 @@ class Mitarbeiter extends Figur {
     if (tun && tun.art === "chat") return;
     if (tun && tun.bis && T > tun.bis) {
       if (tun.art === "kick") return;
+      if (tun.art === "arcade") this.spielEnde(tun.spiel);
       this.heim(); return;
     }
+    if (tun && tun.art === "arcade" && Math.random() < dt / 8) this.sag(pick(S.say.arcade), 2);
     if (tun && ["drink", "eat", "play"].includes(tun.art) && chefDa) { this.sag(S.say.boss_here, 2); this.heim(55); return; }
     if (tun && tun.art === "play" && Math.random() < dt / 6) this.sag(pick(ZOCKEN), 2);
     if (tun) return;
@@ -920,6 +1044,7 @@ class Mitarbeiter extends Figur {
     if (t === "winken") return "wave";
     if (t === "jubel" || t === "party") return "cheer";
     if (t === "drink" || t === "eat" || t === "play" || t === "kick") return t;
+    if (t === "arcade") return "play";
     if (t === "chat" || t === "drucker" || t === "bote") return "stand";
     if (!this.imSitz) return "stand";
     if ((T < spezial.discoBis || T < (spezial.jubelBis || 0)) && this.daten.zustand !== "ruht") return "cheer";
@@ -2060,6 +2185,308 @@ function zeichneNeuesLicht() {
   if (T < (spezial.chorBis || 0)) for (const m of alle) { const hy = m.y - 25 + schwebeY(m.phase); R(m.x - 3, hy, 6, 1, "#ffd43b"); R(m.x - 2, hy - .5, 4, .5, "#fff3bf"); }
 }
 
+
+/* ================================================================ Flur, Spielzimmer, weitere Büros */
+const SPIELE = ["mole", "jump"];
+const SPIELORTE = [{ x: SPIEL_OX + 107, y: 106, spiel: "mole" }, { x: SPIEL_OX + 167, y: 106, spiel: "jump" }, { x: SPIEL_OX + 227, y: 106, spiel: "pinball" },
+  { x: SPIEL_OX + 130, y: 162, spiel: "kicker" }, { x: SPIEL_OX + 182, y: 162, spiel: "kicker" }];
+const LOOKS = { classic: null, cozy: "rgba(255,160,80,.12)", cool: "rgba(80,140,255,.12)", jungle: "rgba(60,180,80,.12)", night: "rgba(10,10,40,.32)" };
+function zeichneSeitentuer(ox, oy, rechts = false) {
+  const x = ox + (rechts ? W - 3 : 0), y = oy + 54;
+  R(x, y, 3, 16, "#0b0a12"); R(rechts ? x - 1 : x + 3, y - 1, 1, 17, "#868e96"); R(x, y - 1, 3, 1, "#868e96");
+  R(ox + (rechts ? W - 12 : 3), oy + 70, 9, 2, "#8a6a3b");   // Fußmatte
+}
+function zeichneFlur() {
+  const unten = weltUnten(), x0 = -FLUR_B;
+  R(x0, 0, FLUR_B, unten, "#3b3f4a");
+  for (let y = 0; y < unten; y += 8) for (let x = x0; x < 0; x += 8) if (((x - x0 + y) / 8) % 2 === 0) R(x, y, 8, 8, "#353944");
+  R(x0, 0, 2, unten, "#22252d"); R(-2, 0, 2, unten, "#22252d");
+  for (let y = 30; y < unten; y += 60) { R(-30, y, 12, 2, "#fff3bf"); R(-28, y + 2, 8, 1, "rgba(255,243,191,.3)"); }   // Deckenlampen
+  for (let y = 120; y < unten; y += 110) { R(x0 + 4, y, 7, 6, "#8d5524"); R(x0 + 3, y - 6, 9, 6, "#2f9e44"); R(x0 + 5, y - 9, 5, 3, "#40c057"); }   // Pflanzen
+  for (const r of RAEUME) {
+    const t = tuerVon(r), links = r.art === "spiel", wx = links ? x0 : -2;
+    R(wx, t.y - 12, 2, 14, "#3b3f4a"); R(wx, t.y - 13, 2, 1, "#c9a227"); R(wx, t.y + 2, 2, 1, "#c9a227");
+    const n = (r.id === "haupt" ? S.rooms.main : r.id === "spiel" ? S.rooms.game_room : r.name).toUpperCase().slice(0, 20);
+    R(x0 + 2, t.y - 24, FLUR_B - 4, 7, "#1b1a22"); txt((links ? "< " : "") + n + (links ? "" : " >"), FLUR_MX - txtW((links ? "< " : "") + n + (links ? "" : " >"), .5) / 2, t.y - 22, "#ffd43b", .5);
+  }
+}
+function baueSpielHG() {
+  spielHG.width = W * K; spielHG.height = H * K;
+  const h = spielHG.getContext("2d"), r = zufall(7), F = (x, y, w, hh, c) => rr(h, x, y, w, hh, c);
+  F(0, 0, W, 56, "#2b1d4a"); for (let x = 0; x < W; x += 16) F(x, 0, .5, 56, "#3b2a63");
+  F(0, 50, W, 1, "#f06595"); F(0, 52, W, .5, "#5ef1ff"); F(0, 54, W, 3, "#1b1030");
+  F(0, 57, W, H - 57, "#1f1a33");
+  for (let i = 0; i < 170; i++) { const x = Math.floor(r() * W * 2) / 2, y = 58 + Math.floor(r() * (H - 60) * 2) / 2, c = ["#f06595", "#5ef1ff", "#ffd43b", "#9775fa"][Math.floor(r() * 4)]; F(x, y, 1.5, .5, c); F(x + .5, y + .5, .5, 1, c); }
+  F(70, 12, 18, 24, "#e64980"); F(72, 14, 14, 12, "#ffd43b"); F(74, 28, 10, 1, "#fff"); F(74, 31, 8, 1, "#fff");   // Poster
+  F(200, 10, 22, 28, "#339af0"); F(203, 13, 16, 16, "#0b0a12"); F(206, 18, 4, 4, "#69db7c"); F(212, 16, 3, 3, "#ff6b6b"); F(203, 32, 16, 1, "#fff");
+  F(W - 3, 54, 3, 16, "#0b0a12"); F(W - 4, 53, 1, 17, "#868e96"); F(W - 12, 70, 9, 2, "#8a6a3b");
+}
+function zeichneSpielzimmer() {
+  const ox = SPIEL_OX;
+  ctx.save(); ctx.translate(ox * K, 0); ctx.drawImage(spielHG, 0, 0); ctx.restore();
+  const an = Math.sin(T * 9) > -.9;
+  txt(S.rooms.game_sign, ox + 22, 20, an ? "#f06595" : "#5c2240"); txt(S.rooms.game_sign, ox + 22.5, 20.5, an ? "rgba(240,101,149,.35)" : "rgba(0,0,0,0)");
+  for (let x = 4; x < W; x += 10) P(ox + x, 3 + Math.round(Math.sin(x) * 1.5), (Math.floor(T * 3) + x / 10) % 3 < 1 ? "#ffd43b" : (x / 10) % 2 ? "#f06595" : "#5ef1ff");   // Lichterkette
+  // Bestenliste an der Wand
+  R(ox + 250, 6, 124, 46, "#0b0a12"); U(ox + 250, 6, 124, 46, "#f06595");
+  txt(S.games.board, ox + 312 - txtW(S.games.board, .5) / 2, 9, "#5ef1ff", .5);
+  SPIELE.forEach((k, j) => {
+    const x = ox + 254 + j * 60, l = bestenliste[k] || [];
+    txt(S.games[k].short, x, 16, "#ffd43b", .5);
+    for (let i = 0; i < 4; i++) { const e = l[i]; txt(e ? `${i + 1}.${e.n.slice(0, 8)} ${e.s}` : `${i + 1}. ---`, x, 23 + i * 6, e && e.ich ? "#69db7c" : "#fff", .5); }
+  });
+}
+function zeichneAutomat(x, art) {   // Spielautomat, x = linke Kante in Weltkoordinaten
+  const y = 64, c = { mole: "#e03131", jump: "#1c7ed6", pinball: "#7048e8" }[art];
+  R(x, y, 22, 34, c); R(x, y, 22, .5, hell(c)); R(x + 21, y, 1, 34, "rgba(0,0,0,.25)");
+  R(x - 1, y - 6, 24, 7, "#1b1a22"); const n = S.games[art].short; txt(n, x + 11 - txtW(n, .5) / 2, y - 4.5, Math.floor(T * 2) % 2 ? "#ffd43b" : "#fff3bf", .5);
+  R(x + 3, y + 3, 16, 12, "#0b0a12");
+  if (art === "mole") { for (let i = 0; i < 3; i++) R(x + 5 + i * 5, y + 12, 3, 1, "#5c3d1e"); const k = Math.floor(T * 1.7) % 3, h = Math.abs(Math.sin(T * 5.3)) * 3; R(x + 5 + k * 5, y + 12 - h, 3, h, "#8d5524"); }
+  if (art === "jump") { R(x + 3, y + 12, 16, .5, "#868e96"); R(x + 6, y + 9 - Math.abs(Math.sin(T * 4)) * 4, 2, 3, "#4dabf7"); R(x + 3 + (15 - (T * 10) % 14), y + 10.5, 1.5, 1.5, "#a5734b"); }
+  if (art === "pinball") { for (let i = 0; i < 3; i++) R(x + 5 + i * 5, y + 6 + (i % 2) * 3, 2, 2, ["#ff6b6b", "#ffd43b", "#69db7c"][i]); R(x + 4 + Math.abs(((T * 14) % 24) - 12), y + 5 + Math.abs(((T * 9) % 16) - 8), 1, 1, "#fff"); }
+  R(x - 1, y + 17, 24, 4, "#343a40"); P(x + 5, y + 18, "#e03131"); P(x + 9, y + 18, "#ffd43b"); R(x + 15, y + 17.5, 1, 2, "#adb5bd"); P(x + 15, y + 17, "#e03131");
+  R(x + 2, y + 22, 18, 11, "rgba(0,0,0,.2)"); R(x + 8, y + 26, 6, 2, "#ffd43b");
+  R(x - 1, y + 34, 24, 1, "rgba(0,0,0,.35)");
+}
+function spielDinge(dinge) {
+  const ox = SPIEL_OX;
+  dinge.push({ z: 98, f: () => zeichneAutomat(ox + 96, "mole") }, { z: 98, f: () => zeichneAutomat(ox + 156, "jump") }, { z: 98, f: () => zeichneAutomat(ox + 216, "pinball") });
+  dinge.push({ z: 160, f: () => {   // Tischfußball
+    const x = ox + 138, y = 150; R(x, y, 36, 16, "#5c3d1e"); R(x + 2, y + 2, 32, 12, "#2f9e44"); R(x + 17.5, y + 2, .5, 12, "#ffffff88");
+    for (let i = 0; i < 4; i++) { R(x + 6 + i * 8, y - 3, .8, 22, "#adb5bd"); R(x + 5.5 + i * 8, y + 4 + Math.sin(T * 5 + i) * 2, 2, 2.5, i % 2 ? "#e03131" : "#1c7ed6"); }
+    R(x + 18 + Math.sin(T * 3) * 12, y + 7 + Math.cos(T * 4) * 3, 1.5, 1.5, "#fff"); R(x + 2, y + 16, 4, 6, "#3b2a1a"); R(x + 30, y + 16, 4, 6, "#3b2a1a");
+  } });
+  dinge.push({ z: 190, f: () => { R(ox + 40, 178, 18, 10, "#f06595"); R(ox + 42, 176, 14, 4, "#f783ac"); R(ox + 72, 184, 18, 10, "#5ef1ff"); R(ox + 74, 182, 14, 4, "#99e9f2"); } });
+  dinge.push({ z: 196, f: () => { R(ox + 356, 186, 10, 10, "#8d5524"); R(ox + 353, 172, 16, 14, "#2f9e44"); R(ox + 357, 168, 8, 5, "#40c057"); } });
+  dinge.push({ z: 120, f: () => { R(ox + 300, 96, 40, 4, "#343a40"); R(ox + 302, 100, 2, 16, "#212529"); R(ox + 336, 100, 2, 16, "#212529"); R(ox + 306, 90, 6, 6, "#e64980"); R(ox + 316, 91, 5, 5, "#fab005"); R(ox + 326, 92, 4, 4, "#f8f9fa"); } });   // Snackbar
+}
+function spielHotspots() {
+  const ox = SPIEL_OX, h = S.rooms;
+  return [
+    { x: ox + 95, y: 56, w: 24, h: 44, name: S.games.mole.name, f: () => zeigeSpiel("mole") },
+    { x: ox + 155, y: 56, w: 24, h: 44, name: S.games.jump.name, f: () => zeigeSpiel("jump") },
+    { x: ox + 215, y: 56, w: 24, h: 44, name: S.games.pinball.name, f: () => { ton([[1568, .05], [1175, .05], [1568, .08]]); wort(S.canvas.tilt, ox + 227, 56, "#ffd43b"); } },
+    { x: ox + 250, y: 6, w: 124, h: 46, name: S.games.board, f: () => zeigeBestenliste() },
+    { x: ox + 136, y: 146, w: 40, h: 22, name: h.kicker, f: () => { wort(S.canvas.goal, ox + 156, 146, "#69db7c"); ton(TON_JUBEL); } },
+  ];
+}
+function zeichneExtraRaum(r) {
+  ctx.save(); ctx.translate(r.ox * K, r.oy * K);
+  ctx.drawImage(hintergrund, 0, 0);
+  nebenRaum = true; zeichneFenster(); nebenRaum = false;
+  ctx.restore();
+  const ox = r.ox, oy = r.oy, look = LOOKS[r.look];
+  if (look) R(ox, oy + 57, W, H - 57, look);
+  if (r.look === "cozy") { R(ox + 40, oy + 100, 170, 80, "rgba(160,50,50,.22)"); U(ox + 40, oy + 100, 170, 80, "rgba(255,220,180,.25)"); for (const x of [270, 330]) { R(ox + x, oy + 60, 2, 20, "#495057"); R(ox + x - 4, oy + 56, 10, 5, "#ffd8a8"); } }
+  if (r.look === "cool") { R(ox + 262, oy + 14, 60, 30, "#f8f9fa"); U(ox + 262, oy + 14, 60, 30, "#868e96"); R(ox + 268, oy + 20, 20, 1, "#1c7ed6"); R(ox + 268, oy + 25, 30, 1, "#e03131"); R(ox + 268, oy + 30, 16, 1, "#2f9e44"); }
+  if (r.look === "jungle") for (let i = 0; i < 7; i++) { const x = ox + 262 + (i % 4) * 28, y = oy + 80 + Math.floor(i / 4) * 60; R(x, y + 10, 8, 8, "#8d5524"); R(x - 3, y - 4, 14, 14, "#2f9e44"); R(x, y - 8, 8, 5, "#40c057"); }
+  if (r.look === "night") for (let x = 4; x < W; x += 8) P(ox + x, oy + 2 + Math.round(Math.sin(x * .7) * 1.5), (Math.floor(T * 2) + x / 8) % 2 < 1 ? "#ffd43b" : "#b197fc");
+  R(ox + 30, oy + 46, 202, 7, "#1b1a22"); R(ox + 30, oy + 46, 202, .5, "#ffd43b");
+  const n = r.name.toUpperCase().slice(0, 40); txt(n, ox + 131 - txtW(n) / 2, oy + 47, "#ffd43b");
+  for (const x of [300, 350]) { R(ox + x, oy + 190, 10, 10, "#8d5524"); R(ox + x - 3, oy + 176, 16, 14, "#2f9e44"); }
+  zeichneSeitentuer(ox, oy);
+}
+function raeumeHtml() {
+  const Rm = S.rooms, anz = r => alle.filter(m => m.tisch && raumBei(m.tisch.cx, m.tisch.sitzY)?.id === r.id).length;
+  return `<h3>🏢 ${esc(Rm.offices)}</h3>` + (extraRaeume.length ? "<ul>" + extraRaeume.map((r, i) => `<li><span style="flex:1"><b>${esc(r.name)}</b><br>
+      <span class="leer">${esc(Rm.looks[r.look] || "")} · ${esc(tf(Rm.desks, { n: anz(RAEUME.find(x => x.id === r.id) || r) }))}</span></span>
+      <button class="lk" data-raum-zeig="${i}">👁 ${esc(Rm.show)}</button><button class="lk" data-raum-weg="${i}">✖ ${esc(Rm.remove)}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(Rm.no_offices)}</p>`) +
+    `<form id="raumNeu" class="nachricht"><input type="text" name="name" placeholder="${esc(Rm.name_ph)}" required maxlength="24" style="flex:1 1 140px">
+      <select name="look">${Object.entries(Rm.looks).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select><button class="px">${esc(Rm.add)}</button></form>
+    <p><button class="px" id="einrichtenKnopf">🪑 ${esc(Rm.arrange)}</button> <button class="px" id="layoutReset">↺ ${esc(Rm.reset)}</button></p>
+    <p class="leer">${esc(Rm.arrange_help)}</p>`;
+}
+function speichereRaeume() { merk("raeume", JSON.stringify(extraRaeume)); RAEUME = raeume(); baueRaumWahl(); kamGrenzen(); }
+function bindeRaeume(box) {
+  const f = box.querySelector("#raumNeu");
+  f.onsubmit = ev => {
+    ev.preventDefault(); const name = f.name.value.trim(); if (!name) return;
+    extraRaeume.push({ id: "r" + Date.now().toString(36), name, look: f.look.value }); speichereRaeume();
+    personal.sag(tf(S.say.office_new, { name: name.toUpperCase() }), 3); zeigePanel(personal);
+  };
+  box.querySelectorAll("[data-raum-zeig]").forEach(b => b.onclick = () => { const r = RAEUME.find(x => x.id === extraRaeume[+b.dataset.raumZeig].id); schliessePanel(); fahreZu(r); });
+  box.querySelectorAll("[data-raum-weg]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.raumWeg, weg = extraRaeume[i]; if (!confirm(tf(S.rooms.remove_confirm, { name: weg.name }))) return;
+    for (const [k, p] of Object.entries(layout)) {   // Tische aus dem Raum zurück, Tische weiter unten rücken nach oben
+      const r = raumBei(p.x + 10, p.y + 5); if (!r) continue;
+      if (r.id === weg.id) delete layout[k];
+      else if (r.extra && extraRaeume.findIndex(x => x.id === r.id) > i) p.y -= H + RAUM_ABSTAND;
+    }
+    extraRaeume.splice(i, 1); merk("tische2", JSON.stringify(layout)); speichereRaeume(); wendeLayoutAn(); zeigePanel(personal);
+  });
+  box.querySelector("#einrichtenKnopf").onclick = () => { schliessePanel(); einrichtModus(true); };
+  box.querySelector("#layoutReset").onclick = () => { if (!confirm(S.rooms.reset_confirm)) return; layout = {}; merk("tische2", "{}"); wendeLayoutAn(); zeigePanel(personal); };
+}
+
+/* ================================================================ Minispiele mit Bestenliste */
+let bestenliste = {};
+try { bestenliste = JSON.parse(lies("bestenliste", "{}")) || {}; } catch (e) { bestenliste = {}; }
+function eintragen(spiel, name, punkte, ich = false) {
+  const l = bestenliste[spiel] = bestenliste[spiel] || [], e = { n: String(name).slice(0, 14).toUpperCase(), s: Math.round(punkte), ich, d: new Date().toISOString().slice(0, 10) };
+  l.push(e); l.sort((a, b) => b.s - a.s); l.splice(10); merk("bestenliste", JSON.stringify(bestenliste));
+  return l.indexOf(e);
+}
+function listeHtml(spiel) {
+  const l = bestenliste[spiel] || [];
+  return l.length ? "<ol>" + l.map(e => `<li${e.ich ? ' style="color:#69db7c"' : ""}>${esc(e.n)} · <b>${e.s}</b> <span class="leer">${esc(e.d || "")}</span></li>`).join("") + "</ol>" : `<p class="leer">${esc(S.games.empty)}</p>`;
+}
+let laufendesSpiel = null;
+function stoppeSpiel() { if (laufendesSpiel) { laufendesSpiel.stop(); laufendesSpiel = null; } }
+function zeigeBestenliste() {
+  stoppeSpiel(); offenesPanel = "spiel";
+  const G = S.games, box = document.getElementById("panelBox");
+  box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🏆 ${esc(G.board)}</h2>` + SPIELE.map(k => `<h3>${esc(G[k].name)}</h3><div id="spielListe">${listeHtml(k)}</div><p><button class="px" data-spiel="${k}">🕹 ${esc(G.play)}</button></p>`).join("");
+  document.getElementById("panel").style.display = "flex";
+  document.getElementById("zu").onclick = schliessePanel;
+  box.querySelectorAll("[data-spiel]").forEach(b => b.onclick = () => zeigeSpiel(b.dataset.spiel));
+}
+function zeigeSpiel(art) {
+  stoppeSpiel(); offenesPanel = "spiel";
+  const G = S.games, box = document.getElementById("panelBox");
+  box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🕹 ${esc(G[art].name)}</h2><p class="leer">${esc(G[art].help)}</p>
+    <canvas id="spielCv" width="640" height="384" style="display:block;width:100%;max-width:640px;margin:6px auto;image-rendering:pixelated;border:2px solid #fff;touch-action:none;cursor:${art === "mole" ? "none" : "pointer"}"></canvas>
+    <div class="zeile" id="spielInfo" style="min-height:14px"></div><div id="spielEnde"></div>
+    <h3>🏆 ${esc(G.top)}</h3><div id="spielListe">${listeHtml(art)}</div>`;
+  document.getElementById("panel").style.display = "flex";
+  document.getElementById("zu").onclick = schliessePanel;
+  laufendesSpiel = starteMinispiel(art, box.querySelector("#spielCv"), box.querySelector("#spielInfo"), punkte => {
+    const ende = box.querySelector("#spielEnde"), nochmal = () => { ende.innerHTML = ""; if (laufendesSpiel) laufendesSpiel.neu(); };
+    ende.innerHTML = `<form id="spielName" class="nachricht"><input type="text" name="n" maxlength="14" value="${esc(lies("spielername", ""))}" placeholder="${esc(G.name_ph)}" style="flex:1 1 120px">
+      <button class="px">💾 ${esc(G.save)}</button><button type="button" class="px" id="nochmal">↻ ${esc(G.again)}</button></form>`;
+    const f = ende.querySelector("#spielName");
+    f.onsubmit = ev => {
+      ev.preventDefault(); const n = f.n.value.trim() || G.you; merk("spielername", n);
+      const platz = eintragen(art, n, punkte, true); box.querySelector("#spielListe").innerHTML = listeHtml(art);
+      ende.innerHTML = `<p class="zeile">${esc(platz >= 0 ? tf(G.saved, { n: platz + 1 }) : G.not_top)}</p><button class="px" id="nochmal">↻ ${esc(G.again)}</button>`;
+      ende.querySelector("#nochmal").onclick = nochmal; if (platz === 0) ton(TON_JUBEL);
+    };
+    ende.querySelector("#nochmal").onclick = nochmal;
+    setTimeout(() => f.n.focus(), 50);
+  });
+}
+function starteMinispiel(art, cvs, info, fertig) {
+  const g = cvs.getContext("2d"), SK = cvs.width / 160;
+  const F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * SK), Math.round(y * SK), Math.max(1, Math.round(w * SK)), Math.max(1, Math.round(h * SK))); };
+  const TX = (s, x, y, c, gr = 8) => { g.fillStyle = c; g.font = `${Math.round(gr * SK / 1.6)}px "Press Start 2P",monospace`; g.textAlign = "center"; g.fillText(s, x * SK, y * SK); };
+  const sp = art === "mole" ? maulwurfSpiel(F, TX) : huepfSpiel(F, TX);
+  let laeuft = false, vorbei = false, t = 0, letzt = performance.now(), raf = 0, aus = false;
+  const maus = { x: -9, y: -9 };
+  const pos = e => { const r = cvs.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 160, y: (e.clientY - r.top) / r.height * 96 }; };
+  const start = () => { sp.reset(); t = 0; vorbei = false; laeuft = true; };
+  function schleife(j) {
+    if (aus) return;
+    if (!cvs.isConnected) { stop(); return; }
+    const dt = Math.min(.05, (j - letzt) / 1000); letzt = j;
+    if (laeuft) { t += dt; if (sp.update(dt, t) === "ende") { laeuft = false; vorbei = true; fertig(Math.round(sp.punkte)); } }
+    sp.zeichne(t, laeuft, maus, dt);
+    if (!laeuft) { F(0, 0, 160, 96, "rgba(0,0,0,.5)"); TX(vorbei ? S.games.over : S.games.start, 80, 42, "#ffd43b", 9); TX(vorbei ? tf(S.games.score, { n: Math.round(sp.punkte) }) : S.games[art].short_help, 80, 58, "#fff", 5); }
+    info.textContent = laeuft ? sp.info(t) : "";
+    raf = requestAnimationFrame(schleife);
+  }
+  const druck = e => { e.preventDefault(); audio(); if (!laeuft) { if (!vorbei) start(); return; } sp.klick(pos(e), t); };
+  const zug = e => { const p = pos(e); maus.x = p.x; maus.y = p.y; };
+  const taste = e => {
+    if (document.activeElement && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+    if (![" ", "ArrowUp", "w", "Enter"].includes(e.key)) return;
+    e.preventDefault(); if (!laeuft) { if (!vorbei) start(); return; } sp.klick(null, t);
+  };
+  cvs.addEventListener("pointerdown", druck); cvs.addEventListener("pointermove", zug); document.addEventListener("keydown", taste);
+  function stop() { aus = true; cancelAnimationFrame(raf); document.removeEventListener("keydown", taste); }
+  raf = requestAnimationFrame(schleife);
+  return { stop, neu() { start(); } };
+}
+function maulwurfSpiel(F, TX) {
+  const o = { punkte: 0 }, texte = [], LOCH = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) LOCH.push({ x: 40 + c * 40, y: 36 + r * 24, auf: 0, art: null, bis: 0, hau: 0 });
+  let naechst = 0;
+  o.reset = () => { o.punkte = 0; naechst = .5; texte.length = 0; for (const l of LOCH) { l.art = null; l.auf = 0; l.hau = 0; } };
+  o.update = (dt, t) => {
+    if (t >= 30) return "ende";
+    naechst -= dt;
+    if (naechst <= 0) {
+      const frei = LOCH.filter(l => !l.art);
+      if (frei.length) { const l = pick(frei), r = Math.random(); l.art = r < .13 ? "boss" : r < .23 ? "gold" : "mole"; l.bis = t + Math.max(.55, 1.25 - t * .022); l.hau = 0; }
+      naechst = Math.max(.28, .8 - t * .017) * rnd(.7, 1.3);
+    }
+    for (const l of LOCH) {
+      if (l.art && !l.hau) { l.auf = Math.min(1, l.auf + dt * 7); if (t > l.bis) l.hau = -1; }
+      if (l.hau) { l.auf -= dt * 6; if (l.auf <= 0) { l.art = null; l.auf = 0; l.hau = 0; } }
+    }
+  };
+  o.klick = p => {
+    if (!p) return;
+    for (const l of LOCH) if (l.art && l.hau === 0 && l.auf > .4 && Math.abs(p.x - l.x) < 9 && p.y > l.y - 17 && p.y < l.y + 4) {
+      const w = { mole: 10, gold: 30, boss: -25 }[l.art]; o.punkte = Math.max(0, o.punkte + w); l.hau = 1;
+      texte.push({ x: l.x, y: l.y - 18, t: .8, s: (w > 0 ? "+" : "") + w, c: w > 0 ? "#ffd43b" : "#ff6b6b" });
+      if (l.art === "boss") texte.push({ x: l.x, y: l.y - 26, t: .9, s: S.games.boss_hit, c: "#ff6b6b" });
+      ton(w > 0 ? [[880, .04], [1320, .06]] : [[200, .15]]); return;
+    }
+    ton([[150, .03]]);
+  };
+  o.info = t => tf(S.games.score_time, { n: o.punkte, s: Math.max(0, Math.ceil(30 - t)) });
+  o.zeichne = (t, laeuft, m, dt) => {
+    F(0, 0, 160, 96, "#2f9e44"); for (let i = 0; i < 60; i++) F((i * 37) % 160, (i * 23) % 96, 2, 1, "#40c057");
+    for (const l of LOCH) {
+      F(l.x - 10, l.y - 2, 20, 5, "#3b2a1a"); F(l.x - 9, l.y - 1, 18, 3, "#1b120a");
+      if (l.art) {
+        const h = Math.round(l.auf * 14), y = l.y - h, c = l.art === "gold" ? "#fcc419" : l.art === "boss" ? "#f1c7a0" : "#8d5524";
+        F(l.x - 6, y, 12, h, c);
+        if (l.art === "boss") { F(l.x - 6, y, 12, 2, "#495057"); if (h > 10) { F(l.x - 4, y + 9, 8, 3, "#343a40"); F(l.x - .5, y + 9, 1, 3, "#e03131"); } }
+        else if (l.art === "gold") { F(l.x - 2, y - 2, 4, 2, "#fff3bf"); }
+        if (h > 6) { F(l.x - 3, y + 3, 2, 2, "#fff"); F(l.x + 1, y + 3, 2, 2, "#fff"); F(l.x - 2.5, y + 3.5, 1, 1, "#000"); F(l.x + 1.5, y + 3.5, 1, 1, "#000"); }
+        if (h > 9 && l.art !== "boss") F(l.x - 2, y + 7, 4, 2, "#f783ac");
+        if (l.hau === 1) { F(l.x - 9, y - 3, 2, 2, "#ffd43b"); F(l.x + 7, y - 4, 2, 2, "#ffd43b"); F(l.x - 1, y - 6, 2, 2, "#fff"); }
+        F(l.x - 10, l.y + 1, 20, 2, "#3b2a1a");
+      }
+    }
+    for (const e of texte) { e.t -= dt; e.y -= dt * 12; TX(e.s, e.x, e.y, e.c, 6); }
+    for (let i = texte.length - 1; i >= 0; i--) if (texte[i].t <= 0) texte.splice(i, 1);
+    if (m.x > 0) { F(m.x + 1, m.y - 2, 2, 10, "#8a6a3b"); F(m.x - 3, m.y - 7, 10, 5, "#c92a2a"); F(m.x - 3, m.y - 7, 10, 1, "#ff8787"); }
+  };
+  return o;
+}
+function huepfSpiel(F, TX) {
+  const o = { punkte: 0 }, BODEN = 80;
+  const ARTEN = [{ w: 8, h: 8, c: "#a5734b", n: "kiste" }, { w: 12, h: 10, c: "#dee2e6", n: "drucker" }, { w: 6, h: 13, c: "#2f9e44", n: "pflanze" }, { w: 5, h: 6, c: "#f8f9fa", n: "tasse" }, { w: 9, h: 4, c: "#f8f9fa", n: "flieger", hoch: 22 }];
+  let y, vy, tempo, weg, hind, muenzen, naechst, extra;
+  o.reset = () => { y = BODEN; vy = 0; tempo = 70; weg = 0; hind = []; muenzen = []; naechst = 70; extra = 0; o.punkte = 0; };
+  o.reset();
+  o.klick = () => { if (y >= BODEN - .1) { vy = -175; ton([[660, .04], [990, .05]]); } };
+  o.update = (dt, t) => {
+    tempo = Math.min(170, 70 + t * 3.2); const dx = tempo * dt; weg += dx;
+    vy += 520 * dt; y = Math.min(BODEN, y + vy * dt); if (y >= BODEN) vy = 0;
+    naechst -= dx;
+    if (naechst <= 0) { const a = pick(t < 8 ? ARTEN.slice(0, 4) : ARTEN); hind.push({ ...a, x: 170 }); if (Math.random() < .45) muenzen.push({ x: 170 + rnd(25, 45), y: BODEN - rnd(18, 30) }); naechst = rnd(60, 115) * (tempo / 90); }
+    for (const h of hind) h.x -= dx; for (const m of muenzen) m.x -= dx;
+    hind = hind.filter(h => h.x > -20); muenzen = muenzen.filter(m => m.x > -10 && !m.weg);
+    const px = 24;
+    for (const h of hind) { const hy = BODEN - (h.hoch || 0) - h.h; if (px + 2.5 > h.x + 1 && px - 2.5 < h.x + h.w - 1 && y > hy + 1 && y - 12 < hy + h.h - 1) { ton([[220, .1], [110, .25]]); return "ende"; } }
+    for (const m of muenzen) if (Math.abs(m.x - px) < 5 && Math.abs(m.y - (y - 6)) < 7) { m.weg = true; extra += 25; ton([[1320, .04], [1760, .06]]); }
+    o.punkte = Math.floor(weg / 6) + extra;
+  };
+  o.info = () => tf(S.games.score_only, { n: o.punkte });
+  o.zeichne = (t, laeuft) => {
+    F(0, 0, 160, 96, "#2b3346");
+    for (let i = 0; i < 6; i++) { const x = ((i * 40 - weg * .3) % 240 + 240) % 240 - 40; F(x, 14, 24, 18, "#4a9be0"); F(x, 14, 24, 1, "#d0ebff"); F(x + 11.5, 14, 1, 18, "#2b3346"); }
+    F(0, 40, 160, 1, "#3d4760");
+    F(0, BODEN, 160, 16, "#868e96"); for (let i = 0; i < 12; i++) F(((i * 16 - weg) % 176 + 176) % 176 - 16, BODEN + 4, 8, 1, "#adb5bd");
+    for (const h of hind) {
+      const hy = BODEN - (h.hoch || 0) - h.h; F(h.x, hy, h.w, h.h, h.c);
+      if (h.n === "kiste") { F(h.x, hy + 3.5, h.w, 1, "#7c532b"); }
+      if (h.n === "drucker") { F(h.x + 2, hy + 2, h.w - 4, 2, "#495057"); F(h.x + 3, hy - 2, h.w - 6, 2, "#f8f9fa"); }
+      if (h.n === "pflanze") { F(h.x + 1, hy + 8, 4, 5, "#8d5524"); F(h.x - 1, hy, 8, 4, "#40c057"); }
+      if (h.n === "tasse") { F(h.x + 5, hy + 1, 1.5, 3, "#f8f9fa"); F(h.x + 1, hy - 3 - Math.sin(t * 6), 1, 2, "#ced4da"); }
+      if (h.n === "flieger") { F(h.x, hy + 1, h.w, 1, "#adb5bd"); F(h.x + 6, hy - 1, 3, 2, "#f8f9fa"); }
+    }
+    for (const m of muenzen) { F(m.x - 2, m.y - 2, 4, 4, "#fcc419"); F(m.x - 1, m.y - 1, 1, 1, "#fff3bf"); }
+    const px = 24, by = Math.round(y), b = y >= BODEN && laeuft ? Math.floor(t * 12) % 2 : 0;
+    F(px - 3, by - 12, 6, 6, "#f1c7a0"); F(px - 3, by - 13, 6, 2, "#5c3d1e"); F(px + 1, by - 10, 1, 1, "#000");
+    F(px - 3, by - 6, 6, 4, "#4dabf7"); F(px, by - 6, 1, 3, "#e03131");
+    F(px - 3 + b, by - 2, 2, 2, "#1f3b5c"); F(px + 1 - b, by - 2, 2, 2, "#1f3b5c");
+  };
+  return o;
+}
+
 /* ================================================================ Daten, Aufgaben */
 let gesehen = new Set(JSON.parse(lies("gesehen-" + HEUTE.toDateString(), "[]")));
 let vorherFertig = null;
@@ -2127,6 +2554,7 @@ async function ladeDaten(frisch = false, knopf = false) {
   if (Array.isArray(bekannt)) for (const m of neu) if (!m.daten.rolle && !m.daten.claude && !bekannt.includes(m.daten.name) && !alle.includes(m)) einstellen(m);
   merk("bekannt", JSON.stringify(projekte.map(p => p.name)));
   alle = neu;
+  wendeLayoutAn();
   // neue Aufgaben melden
   const neuAuf = [];
   for (const m of alle) for (const a of m.daten.aufgaben || []) if (!a.fertig && !gesehen.has(a.key)) { gesehen.add(a.key); neuAuf.push([m, a]); }
@@ -2143,7 +2571,7 @@ async function ladeDaten(frisch = false, knopf = false) {
   } else if (vonAussen.length && knopf) meldung(S.msg.list_changed, null);
   if (knopf && !neuAuf.length && !vonAussen.length) { meldung(S.msg.nothing_new, null); if (clawdi) clawdi.sag(S.say.fresh, 2.5); }
   zeigeBanner();
-  if (offenesPanel && !panelInEingabe()) zeigePanel(offenesPanel);
+  if (offenesPanel && typeof offenesPanel === "object" && !panelInEingabe()) zeigePanel(offenesPanel);
 }
 function meldung(html, m) {
   const el = document.createElement("div"); el.className = "meldung"; el.innerHTML = html;
@@ -2386,7 +2814,7 @@ function zeigePanel(m) {
     <input type="text" name="mitarbeiter" placeholder="${esc(S.panel.hr_member_ph)}" required style="flex:0 1 110px;min-width:90px">
     <button type="button" class="px" id="wuerfel" title="${esc(S.panel.hr_dice)}">🎲</button>
     <button class="px">${S.panel.hr_send}</button></form>
-    <p class="leer">${esc(S.panel.hr_info)}</p>`;
+    <p class="leer">${esc(S.panel.hr_info)}</p>` + raeumeHtml();
   else html += `<h3>${esc(tf(S.panel.message_to, { name: L.name }))}</h3>
     <form id="nachricht" class="nachricht"><select name="art">${S.panel.kinds.map(o => `<option>${esc(o)}</option>`).join("")}</select>
     <input type="text" name="text" placeholder="${esc(m === clawdi ? S.panel.msg_ph_claude : S.panel.msg_ph)}" required>
@@ -2396,6 +2824,7 @@ function zeigePanel(m) {
   const box = document.getElementById("panelBox"); box.innerHTML = html;
   document.getElementById("panel").style.display = "flex";
   document.getElementById("zu").onclick = schliessePanel;
+  if (d.rolle === "hr") bindeRaeume(box);
   box.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => hake(cb, m));
   // auf ein Claude-ToDo antworten (wird ein neues Claude-ToDo beim selben Projekt) oder es kopieren
   const claudeAufgabe = k => (aktuelleDaten?.claude || []).find(a => a.key === k);
@@ -2524,7 +2953,7 @@ async function anClaude(m, text, projektVorgabe = "") {
   setTimeout(ladeDaten, 400);
   return true;
 }
-function schliessePanel() { offenesPanel = null; document.getElementById("panel").style.display = "none"; }
+function schliessePanel() { stoppeSpiel(); offenesPanel = null; document.getElementById("panel").style.display = "none"; }
 document.getElementById("panel").addEventListener("click", e => { if (e.target.id === "panel") schliessePanel(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") schliessePanel(); });
 async function hake(cb, m) {
@@ -2601,6 +3030,15 @@ function zeigeEinstellungen() {
     schliessePanel(); meldung(P.saved, null);
   };
 }
+function baueRaumWahl() {
+  RAEUME = raeume();
+  const opt = [["haupt", S.rooms.main], ["spiel", S.rooms.game_room], ...extraRaeume.map(r => [r.id, r.name]), ["alle", S.rooms.all]];
+  raumWahl.innerHTML = opt.map(([k, n]) => `<option value="${esc(k)}">📍 ${esc(String(n).toUpperCase())}</option>`).join("");
+  raumWahl.value = "haupt";
+}
+raumWahl.title = S.rooms.view_tip; zoomRein.title = S.rooms.zoom_in; zoomRaus.title = S.rooms.zoom_out;
+raumWahl.onchange = () => { const v = raumWahl.value; fahreZu(v === "alle" ? "alle" : RAEUME.find(r => r.id === v) || RAEUME[0]); raumWahl.blur(); };
+zoomRein.onclick = () => zoome(1.25); zoomRaus.onclick = () => zoome(1 / 1.25);
 function knoepfe() { stilWahl.value = stil; tonKnopf.textContent = S.ui.sound + ": " + (tonAn ? S.ui.on : S.ui.off); }
 stilWahl.onchange = () => { stil = stilWahl.value; merk("stil", stil); himmel = []; baueHintergrund(); knoepfe(); stilWahl.blur(); };
 tonKnopf.onclick = () => { tonAn = !tonAn; merk("ton", tonAn ? "1" : "0"); knoepfe(); if (tonAn) { audio(); setTimeout(() => ton(TON_MUENZE), 50); } };
@@ -2613,7 +3051,7 @@ function groesse() {
 }
 addEventListener("resize", groesse);
 function treffer(e) {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  const w = zuWelt(e), x = w.x, y = w.y;
   let best = null;
   for (const m of [...alle.filter(m => !m.gekuendigt), ...besucher]) if (x >= m.x - 7 && x <= m.x + 7 && y >= m.y - 24 && y <= m.y + 1 && (!best || m.y > best.y)) best = m;
   for (const t of [katze, hund]) if (Math.abs(x - t.x) < 8 && y > t.y - 10 && y < t.y + 2) return t;
@@ -2622,7 +3060,8 @@ function treffer(e) {
   if (best) return best;
   // Tisch, PC oder Namensschild angeklickt: gehört zum Mitarbeiter dieses Tisches, egal wo er gerade ist
   for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - (t.spezial ? 25 : 14) && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
-  const h = hotspotBei(x, y); if (h) return { hotspot: h };
+  if (x >= 0 && x < W && y >= 0 && y < H) { const h = hotspotBei(x, y); if (h) return { hotspot: h }; }
+  const sh = spielHotspots().find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h); if (sh) return { hotspot: sh };
   return null;
 }
 /* ---------- Klickbare Möbel: jede Ecke reagiert */
@@ -2678,14 +3117,40 @@ function hotspots() {
 }
 function hotspotBei(x, y) { return hotspots().find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null; }
 let hoverTisch = null;
+let zieh = null, gezogen = false;
+cv.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const w = zuWelt(e); gezogen = false;
+  const t = einrichten ? tische.find(t => w.x >= t.x - 2 && w.x <= t.x + t.w + 2 && w.y >= t.y - (t.spezial ? 25 : 14) && w.y <= t.y + 16) : null;
+  zieh = { sx: e.clientX, sy: e.clientY, kx: kam.x, ky: kam.y, tisch: t, dx: t ? w.x - t.x : 0, dy: t ? w.y - t.y : 0, alt: t ? { x: t.x, y: t.y } : null };
+  try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+});
+cv.addEventListener("pointermove", e => {
+  if (!zieh) return;
+  if (!gezogen && Math.hypot(e.clientX - zieh.sx, e.clientY - zieh.sy) < 5) return;
+  gezogen = true;
+  if (zieh.tisch) { const w = zuWelt(e), m = alle.find(m => m.tisch === zieh.tisch); setzeTisch(zieh.tisch, Math.round((w.x - zieh.dx) / 2) * 2, Math.round((w.y - zieh.dy) / 2) * 2, m); return; }
+  const r = cv.getBoundingClientRect();
+  kam.x = zieh.kx - (e.clientX - zieh.sx) / r.width * W / kam.z; kam.y = zieh.ky - (e.clientY - zieh.sy) / r.height * H / kam.z; kamZiel = null; kamGrenzen();
+});
+const loslassen = () => {
+  if (zieh && gezogen) { if (zieh.tisch) legeTischAb(zieh.tisch, zieh.alt); else merkKam(); }
+  zieh = null;
+};
+cv.addEventListener("pointerup", loslassen); cv.addEventListener("pointercancel", loslassen);
+cv.addEventListener("wheel", e => { e.preventDefault(); const w = zuWelt(e); zoome(e.deltaY < 0 ? 1.2 : 1 / 1.2, w.sx, w.sy); }, { passive: false });
 cv.addEventListener("mousemove", e => {
-  const m = treffer(e); cv.style.cursor = m ? "pointer" : "default";
+  const m = treffer(e);
+  const ueberTisch = einrichten && tische.some(t => { const w = zuWelt(e); return w.x >= t.x - 2 && w.x <= t.x + t.w + 2 && w.y >= t.y - (t.spezial ? 25 : 14) && w.y <= t.y + 16; });
+  cv.style.cursor = zieh && gezogen ? "grabbing" : ueberTisch ? "move" : m && !einrichten ? "pointer" : "grab";
   hoverTisch = m instanceof Mitarbeiter ? m.tisch : null;
   const titel = m && m.hotspot ? m.hotspot.name : m instanceof Mitarbeiter || m === putz ? m.L.name : "";
   if (cv.title !== titel) cv.title = titel;
 });
 cv.addEventListener("mouseleave", () => { hoverTisch = null; });
 cv.addEventListener("click", e => {
+  if (gezogen) { gezogen = false; return; }
+  if (einrichten) return;
   const m = treffer(e); if (!m) return;
   if (m.hotspot) { audio(); m.hotspot.f(); return; }
   if (m === putz) return zeigePutzPanel();
@@ -2706,8 +3171,14 @@ function schritt(jetzt) {
   katze.update(dt); hund.update(dt); putz.update(dt);
   updateChats(); ereignisse(); updateHimmel(dt); updateSpezial(dt); updateStammgast();
 
+  kamSchritt(dt);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#0b0a12"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(kam.z, 0, 0, kam.z, Math.round(-kam.x * K * kam.z), Math.round(-kam.y * K * kam.z));
   ctx.imageSmoothingEnabled = false;
+  zeichneFlur(); zeichneSpielzimmer();
+  for (const r of RAEUME) if (r.extra) zeichneExtraRaum(r);
   ctx.drawImage(hintergrund, 0, 0);
+  zeichneSeitentuer(0, 0);
   zeichneFenster(); zeichneWandDeko(); zeichneTuerGast();
   if (FEST.fasching) for (const k of KONFETTI_BODEN) P(k.x, k.y, k.c);
   if (FEST.ostern) for (const e of EIER) { R(e.x, e.y - 3, 3, 4, e.c); P(e.x + 1, e.y - 4, e.c); R(e.x, e.y - 2, 3, 1, "#fff"); }
@@ -2721,6 +3192,7 @@ function schritt(jetzt) {
     { z: 170, f: zeichneTV }, { z: 205, f: zeichneSofa }, { z: 202, f: zeichneKatzenkorb }, { z: 104, f: zeichneBaum }, { z: 178, f: zeichneChill });
   if (stil === "beisl") dinge.push({ z: 188, f: zeichneStammgast });
   dinge.push({ z: putz.y, f: () => putz.zeichne() }, { z: -1e9, f: zeichneDreck });
+  spielDinge(dinge);
   dinge.sort((a, b) => a.z - b.z).forEach(d => d.f());
   if (FEST.halloween) R(0, 0, W, H, "rgba(30,0,50,.22)");
   if (stil === "neon") R(0, 0, W, H, "rgba(40,0,60,.08)");
@@ -2729,6 +3201,7 @@ function schritt(jetzt) {
   for (const m of [...alle, ...besucher]) m.zeichneBlase();
   if (stil === "beisl") stammgast.zeichneBlase();
   putz.zeichneBlase();
+  if (einrichten) for (const t of tische) { const ok = tischOk(t) || (zieh && zieh.tisch !== t); U(t.x - 2, t.y - (t.spezial ? 25 : 14), t.w + 4, t.spezial ? 41 : 30, ok ? "#ffd43b" : "#ff6b6b"); }
   zeichneBlasen();
   requestAnimationFrame(schritt);
 }
@@ -2736,7 +3209,7 @@ function uhrLeiste() {
   const n = new Date();
   document.getElementById("uhr").textContent = `${S.ui.weekdays_short[HEUTE.getDay()]} ${HEUTE.getDate()}.${HEUTE.getMonth() + 1}. ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
 }
-baueHintergrund(); knoepfe(); groesse(); uhrLeiste();
+baueHintergrund(); knoepfe(); baueRaumWahl(); groesse(); uhrLeiste();
 verteileTische(11);
 ladeDaten();
 setInterval(() => ladeDaten(), 15000); setInterval(uhrLeiste, 15000);
