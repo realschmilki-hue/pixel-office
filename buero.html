@@ -248,8 +248,13 @@ const STILE = {
   loft:    { name: S.ui.styles.loft,        tisch: "#a8743f", tischH: "#c48d55", tischV: "#7c532b", bein: "#4a3220", stuhl: "#3a3a3a", glow: "#ffe8a3", schild: "#f8f1d8" },
   neon:    { name: S.ui.styles.neon,        tisch: "#2a2440", tischH: "#ff5ec7", tischV: "#1f1a33", bein: "#14111f", stuhl: "#3b2f63", glow: "#5ef1ff", schild: "#2a2440" },
   beisl:   { name: S.ui.styles.beisl,       tisch: "#7a4a24", tischH: "#9c6535", tischV: "#5a3519", bein: "#3a2210", stuhl: "#6b3f1d", glow: "#ffd8a8", schild: "#f3e9cf" },
+  zoo:     { name: S.ui.styles.zoo,    tisch: "#b08d57", tischH: "#d4b483", tischV: "#8a6a3b", bein: "#5c4425", stuhl: "#4e7a3a", glow: "#c0eb75", schild: "#f3e9cf", rahmen: "#6b4a2b", basis: "loft" },
+  hoelle:  { name: S.ui.styles.hoelle, tisch: "#3a1f1f", tischH: "#ff6b00", tischV: "#240f0f", bein: "#120606", stuhl: "#5c1a1a", glow: "#ff922b", schild: "#2b1010", rahmen: "#111111", basis: "neon", schrift: "#ffa94d", schrift2: "#ff6b6b" },
+  himmel:  { name: S.ui.styles.himmel, tisch: "#f8f9fa", tischH: "#f2c94c", tischV: "#dee2e6", bein: "#ced4da", stuhl: "#a5d8ff", glow: "#ffe066", schild: "#fffdf0", rahmen: "#f2c94c", basis: "station" },
+  west:    { name: S.ui.styles.west,   tisch: "#495057", tischH: "#fab005", tischV: "#343a40", bein: "#212529", stuhl: "#e8590c", glow: "#ffd43b", schild: "#f8f9fa", rahmen: "#495057", basis: "loft" },
 };
-const je = (station, loft, neon, beisl) => ({ station, loft, neon, beisl })[stil];
+// Farbe je Stil; neue Stile nehmen die Werte ihres Grundstils ("basis")
+const je = (station, loft, neon, beisl) => { const w = { station, loft, neon, beisl }; return stil in w ? w[stil] : w[(STILE[stil] || {}).basis || "station"]; };
 let stil = STILE[Q.get("stil") || lies("stil", "station")] ? (Q.get("stil") || lies("stil", "station")) : "station";
 const FENSTER = [{ x: 30, y: 8, w: 58, h: 34 }, { x: 102, y: 8, w: 58, h: 34 }, { x: 174, y: 8, w: 58, h: 34 }];
 function fensterZeilen(f) { // Zeilen [x0, x1] je y, bei der Raumstation rund
@@ -274,6 +279,7 @@ function baueHintergrund() {
   hintergrund.width = W * K; hintergrund.height = H * K;
   const h = hintergrund.getContext("2d"), r = zufall(42);
   const F = (x, y, w, hh, c) => rr(h, x, y, w, hh, c);
+  if (NEUSTIL[stil]) { NEUSTIL[stil].hintergrund(F, r); return; }
   if (stil === "station") {
     F(0, 0, W, 56, "#2b3346");
     for (let x = 0; x < W; x += 24) { F(x, 0, .5, 56, "#232a3b"); F(x + .5, 0, .5, 56, "#323b51"); }
@@ -363,15 +369,17 @@ function zeichneFenster() {
     for (const [y, a, b] of zeilen) {
       const t = (y - f.y) / f.h;
       let c;
-      if (stil === "station") c = t < .5 ? "#05060f" : "#070a1a";
+      if (NEUSTIL[stil] && NEUSTIL[stil].himmelFarbe) c = NEUSTIL[stil].himmelFarbe(t, nacht, daemmer);
+      else if (stil === "station") c = t < .5 ? "#05060f" : "#070a1a";
       else if (nacht) c = t < .4 ? "#0b1030" : t < .8 ? "#141c44" : "#1b2550";
       else if (daemmer) c = t < .3 ? "#3b2c6b" : t < .6 ? "#a24f7a" : "#f08c5a";
       else c = t < .3 ? "#4a9be0" : t < .7 ? "#6fb4ea" : "#a8d8f0";
       R(a, y, b - a, 1, c);
     }
   }
-  if (nacht) for (const s of STERNE) if (imFenster(s.x, s.y + 8)) P(s.x, s.y + 8, (Math.sin(T * 2 + s.p) > .6) ? "#ffffff" : "#8d96c7");
-  if (stil === "station") {
+  if (nacht && !["hoelle", "himmel", "west"].includes(stil)) for (const s of STERNE) if (imFenster(s.x, s.y + 8)) P(s.x, s.y + 8, (Math.sin(T * 2 + s.p) > .6) ? "#ffffff" : "#8d96c7");
+  if (NEUSTIL[stil]) NEUSTIL[stil].fenster(nacht, daemmer);
+  else if (stil === "station") {
     // Erde im mittleren Fenster
     const f = FENSTER[1], cx = f.x + f.w / 2, cy = f.y + f.h + 10;
     for (const [y, a, b] of fensterZeilen(f)) for (let x = a; x < b; x++) {
@@ -429,6 +437,7 @@ function zeichneFenster() {
       if (imFenster(x, y)) P(x, y, b.c);
     }
   }
+  zeichneFensterWetter();
   zeichneHimmel();
   // Rahmen
   for (const f of FENSTER) {
@@ -436,7 +445,7 @@ function zeichneFenster() {
       for (const [y, a, b] of fensterZeilen(f)) { P(a - 1, y, "#8a94a8"); P(a - 2, y, "#5b6477"); P(b, y, "#8a94a8"); P(b + 1, y, "#5b6477"); }
       const z = fensterZeilen(f); R(z[0][1], z[0][0] - 1, z[0][2] - z[0][1], 1, "#8a94a8"); const l = z[z.length - 1]; R(l[1], l[0] + 1, l[2] - l[1], 1, "#5b6477");
     } else {
-      const c = je(null, "#2b2b2b", "#ff5ec7", "#4a2c17");
+      const c = (STILE[stil] && STILE[stil].rahmen) || je(null, "#2b2b2b", "#ff5ec7", "#4a2c17");
       if (stil === "beisl") { // Vorhänge rot-weiß kariert
         for (let x = f.x; x < f.x + f.w; x += 2) for (let y = f.y; y < f.y + 5; y += 2) R(x, y, 2, 2, ((x - f.x) / 2 + (y - f.y) / 2) % 2 ? "#f8f9fa" : "#c92a2a");
         for (const sx of [f.x, f.x + f.w - 6]) for (let x = sx; x < sx + 6; x += 2) for (let y = f.y + 5; y < f.y + f.h - 4; y += 2) R(x, y, 2, 2, ((x - sx) / 2 + (y - f.y) / 2) % 2 ? "#f1e6e6" : "#b02525");
@@ -680,6 +689,19 @@ function verteileTische(n) {
   tische.push(...SONDERTISCHE);
 }
 function gangVon(y) { let best = null, bd = 99; for (const g of GAENGE) { const d = Math.abs(g - y); if (d < bd) { bd = d; best = g; } } return bd <= 9 ? best : null; }
+// Ecken schräg abkürzen, damit die Leute nicht nur im rechten Winkel gehen (das Ankommen am Stuhl bleibt genau)
+function ecken(weg, sx, sy, genau = false) {
+  const p = [{ x: sx, y: sy }, ...weg], aus = [];
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], c = p[i + 1];
+    if (c && i < (genau ? p.length - 3 : p.length - 1)) {
+      const l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y), d = Math.min(18, l1 / 2, l2 / 2);
+      if (d > 3) { aus.push({ x: b.x - (b.x - a.x) / l1 * d, y: b.y - (b.y - a.y) / l1 * d }, { x: b.x + (c.x - b.x) / l2 * d, y: b.y + (c.y - b.y) / l2 * d }); continue; }
+    }
+    aus.push(b);
+  }
+  return aus;
+}
 function route(f, z) {
   const p = []; let x = f.x, y = f.y;
   if (f.imSitz && f.tisch) { p.push({ x: f.tisch.x - 5, y: f.tisch.sitzY }, { x: f.tisch.x - 5, y: f.tisch.gangY }); x = f.tisch.x - 5; y = f.tisch.gangY; f.imSitz = false; }
@@ -772,7 +794,7 @@ let chefDa = false, pizza = null, kuchen = FEST.freitag ? { bis: Infinity } : nu
 class Figur {
   constructor(L) { this.L = L; this.x = ORTE.tuer.x; this.y = ORTE.tuer.y; this.weg = []; this.tempo = 22; this.blaseText = null; this.blaseBis = 0; this.phase = Math.random() * 10; }
   sag(text, dauer = 2.6, rot = false) { if (this.blaseText !== text || T > this.blaseBis) this.blaseStart = T; this.blaseText = text; this.blaseBis = T + dauer; this.blaseRot = rot; }
-  geheZu(z, dann, tempo = 22) { this.weg = route(this, z); this.dann = dann; this.tempo = tempo; }
+  geheZu(z, dann, tempo = 22) { const sx = this.x, sy = this.y; this.weg = ecken(route(this, z), sx, sy, !!z.sitz); this.dann = dann; this.tempo = tempo; }
   laufe(dt) {
     if (!this.weg.length) return false;
     const z = this.weg[0], dx = z.x - this.x, dy = z.y - this.y, d = Math.hypot(dx, dy), s = this.tempo * dt;
@@ -803,6 +825,7 @@ class Mitarbeiter extends Figur {
     const r = Math.random();
     if (pizza && r < .9) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 12), pizza.schnitzel ? S.say.yum_schnitzel : S.say.yum_pizza); }
     if (kuchen && r < .35) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 10), S.say.cake); }
+    if (Math.random() < .14 && !this.daten.rolle && this !== clawdi) return this.frischeLuft();
     if (r < .4) { const o = freierOrt(ORTE.kaffee, this); if (o) return this.aktiv("drink", o, rnd(4, 8), pick(stil === "beisl" ? KAFFEE_BEISL : KAFFEE)); }
     if (r < .7) { const partner = alle.find(m => m !== this && m.frei && m.kannPause && !m.istChef); if (partner) return starteChat(this, partner); }
     { const o = freierOrt(ORTE.sofa, this); if (o) return this.aktiv("play", o, rnd(12, 24), pick(ZOCKEN)); }
@@ -815,8 +838,23 @@ class Mitarbeiter extends Figur {
     if (personal && personal !== this) setTimeout(() => personal.sag(tf(S.say.fired_hr, { name: this.L.name.toUpperCase() }), 3), 700);
     setTimeout(() => { tuerOffenBis = T + 6; this.geheZu(ORTE.tuer, () => { this.fort = true; tuerOffenBis = T + 1.5; dann && dann(); }, 24); }, 1500);
   }
+  frischeLuft() {   // raus an die frische Luft, kommt mit dem Wetter von draußen zurück
+    gibFrei(this); this.verlasseChat(); this.tun = { art: "hin" }; this.sag(pick(S.say.fresh_air), 2);
+    this.geheZu(ORTE.tuer, () => {
+      tuerOffenBis = T + 2; this.draussen = true; this.ausflugArt = wetterJetzt();
+      const dauer = rnd(16, 30); this.tun = { art: "draussen", bis: T + dauer };
+      himmel.push(stil === "station" ? { art: "ausflug", L: this.L, x: -10, y: 26, v: 260 / dauer, t: 0 } : { art: "spaziergang", L: this.L, x: -8, v: 260 / dauer, t: 0, wetter: this.ausflugArt });
+    });
+  }
   update(dt) {
     if (this.gekuendigt) { this.laufe(dt); return; }
+    if (this.tun && this.tun.art === "draussen") {
+      if (T > this.tun.bis || this.offen) {
+        this.draussen = false; this.x = ORTE.tuer.x; this.y = ORTE.tuer.y; tuerOffenBis = T + 2;
+        this.nass = { art: this.ausflugArt, bis: T + 30 }; this.sag(pick(S.say.back[this.ausflugArt] || S.say.back.sonne), 3); this.heim();
+      }
+      return;
+    }
     if (this.laufe(dt)) return;
     const tun = this.tun;
     // Aufgaben haben Vorrang: aufstehen und winken
@@ -871,14 +909,14 @@ class Mitarbeiter extends Figur {
     if (t === "drink" || t === "eat" || t === "play" || t === "kick") return t;
     if (t === "chat" || t === "drucker" || t === "bote") return "stand";
     if (!this.imSitz) return "stand";
-    if (T < spezial.discoBis && this.daten.zustand !== "ruht") return "cheer";
+    if ((T < spezial.discoBis || T < (spezial.jubelBis || 0)) && this.daten.zustand !== "ruht") return "cheer";
     if (T < spezial.prostBis && this.daten.zustand !== "ruht") return "drink";
     if (T < spezial.stromBis) return "stand";
     return { laeuft: "type", ruht: "sleep", bald: "stand", problem: "panic" }[this.daten.zustand] || "type";
   }
   hutJetzt() { return this.geburtstag ? "party" : festHut(); }
   zeichne() {
-    if (this.fort) return;
+    if (this.fort || this.draussen) return;
     if (this === clawdi && clawdiArbeitet) {   // Zahnrad über dem Kopf
       const gx = this.x, gy = this.y - 30 + schwebeY(this.phase), a = T * 4;
       R(gx - 2, gy - 2, 4, 4, "#ffd43b"); R(gx - 1, gy - 1, 2, 2, "#d97757");
@@ -887,6 +925,7 @@ class Mitarbeiter extends Figur {
     }
     const p = this.pose();
     figur(this.L, this.x, this.y, { pose: p, zurueck: p === "play", phase: this.phase, hut: this.hutJetzt() });
+    if (this.nass && T < this.nass.bis && p !== "play") wetterAuf(this.nass.art, Math.round(this.x), Math.round(this.y + schwebeY(this.phase)));
     if (this.gekuendigt) { R(this.x - 5, this.y - 12, 10, 6, "#c0823a"); R(this.x - 5, this.y - 12, 10, 1, "#d9a066"); R(this.x - 3, this.y - 14, 2, 2, "#40c057"); R(this.x + 1, this.y - 14, 3, 2, "#f8f9fa"); }
     if (this.zettel) { R(this.x + 4, this.y - 12, 4, 5, "#fff"); R(this.x + 4.5, this.y - 11, 3, .5, "#868e96"); R(this.x + 4.5, this.y - 10, 3, .5, "#868e96"); U(this.x + 4, this.y - 12, 4, 5); }
     if (this.tun?.art === "winken") { // Schild mit !
@@ -1076,6 +1115,7 @@ function zeichneWandDeko() {
     txt(S.canvas.open, 330, 12, an ? "#ff5ec7" : "#5a2350"); R(328, 10, 40, 1, an ? "#ff5ec7" : "#5a2350"); R(328, 18, 40, 1, an ? "#ff5ec7" : "#5a2350");
     txt(S.canvas.coffee, 285, 22, "#5ef1ff");
   }
+  if (NEUSTIL[stil]) NEUSTIL[stil].wand();
   if (FEST.national) { R(242, 28, 24, 4, "#e03131"); R(242, 32, 24, 4, "#fff"); R(242, 36, 24, 4, "#e03131"); }
   if (FEST.fasching) for (let x = 2; x < W; x += 6) R(x, 8 + (x % 12 ? 0 : 1), 3, 2, ["#e64980", "#fab005", "#4dabf7"][(x / 6) % 3 | 0]);
 }
@@ -1216,10 +1256,10 @@ function zeichneTisch(t, m) {
   // Namensschild
   if (m) { // Namensschild mit Projektname
     const projekt = m === clawdi ? S.canvas.plate_claude : m.daten.rolle === "design" ? S.canvas.plate_design : m.daten.rolle === "hr" ? S.canvas.plate_hr : m.daten.rolle === "stats" ? S.canvas.plate_stats : (m.daten.tisch || m.daten.name), nw = txtW(m.L.name), pw = txtW(projekt, .5), bw = Math.min(t.w + 6, Math.max(nw, pw) + 4);
-    const bx = t.cx - bw / 2, schrift = stil === "neon" ? "#5ef1ff" : DUNKEL;
+    const bx = t.cx - bw / 2, schrift = ST.schrift || (stil === "neon" ? "#5ef1ff" : DUNKEL);
     R(bx, t.y + 4, bw, 10, ST.schild); U(bx, t.y + 4, bw, 10, "rgba(0,0,0,.35)"); R(bx, t.y + 4, bw, .5, "rgba(255,255,255,.4)");
     txt(m.L.name, t.cx - nw / 2, t.y + 5, schrift);
-    txt(projekt, t.cx - pw / 2, t.y + 11, stil === "neon" ? "#ff8fd8" : "#6c5b4b", .5);
+    txt(projekt, t.cx - pw / 2, t.y + 11, ST.schrift2 || (stil === "neon" ? "#ff8fd8" : "#6c5b4b"), .5);
   }}
 function zeichneLoungeTisch() {
   const c = STILE[stil].tisch;
@@ -1344,6 +1384,7 @@ function zeichneSchank() {
 
 /* ---------- Chill-Ecke rechts, je nach Stil */
 function zeichneChill() {
+  if (NEUSTIL[stil]) return NEUSTIL[stil].chill();
   if (stil === "station") {
     txt(S.canvas.chill_zone, 307, 140, "#74c0fc", .5);
     R(356, 176, 24, 4, "#20273a"); R(356, 176, 24, .5, "#4c5a7a"); txt("HYDRO", 361, 177, "#74c0fc", .5);
@@ -1390,7 +1431,8 @@ function neuerFensterGast() {
     loft: nacht ? ["flugzeug", "taube", "ufo"] : ["ballon", "flugzeug", "taube", "taube"],
     neon: ["zeppelin", "ufo", "zeppelin", "drohne"],
     beisl: nacht ? ["bim", "taube", "bim"] : ["bim", "fiaker", "taube", "bim", "fiaker"],
-  }[stil];
+    ...Object.fromEntries(Object.entries(NEUSTIL).map(([k, v]) => [k, v.gaeste])),
+  }[stil] || ["taube"];
   const art = pick(auswahl), f = pick(FENSTER), i = FENSTER.indexOf(f);
   if (himmel.some(g => g.art === art)) return;
   const g = { art, t: 0 };
@@ -1406,6 +1448,7 @@ function neuerFensterGast() {
   if (art === "drohne") Object.assign(g, { x: 250, y: rnd(14, 26), v: -22 });
   if (art === "bim") { Object.assign(g, { x: 250, v: -24 }); ton([[1568, .07], [1568, .09]]); }
   if (art === "fiaker") Object.assign(g, { x: -30, v: 9 });
+  if (NEUGAST_START[art]) Object.assign(g, NEUGAST_START[art](f));
   himmel.push(g);
 }
 function updateHimmel(dt) {
@@ -1432,6 +1475,7 @@ function zeichneHimmel() {   // im Fenster, wird abgeschnitten
   fensterClip();
   for (const g of himmel) {
     const x = Math.round(g.x), y = Math.round(g.y);
+    if (NEUGAST_ZEICHNE[g.art]) { NEUGAST_ZEICHNE[g.art](g); continue; }
     if (g.art === "ufo") {
       const wy = y + Math.round(Math.sin(T * 3) * 1);
       if (g.stopp && T < g.stopp) { for (let k = 0; k < 14; k++) R(x - 2 - k * .3, wy + 2 + k, 5 + k * .6, 1, "rgba(255,243,191,.35)");
@@ -1495,7 +1539,7 @@ function zeichneHimmel() {   // im Fenster, wird abgeschnitten
       if (flatter) { R(x - 3, sy - 5 + dy, 3, 1, "#adb5bd"); } else { P(x - 1, sy, "#f08c00"); P(x + 1, sy, "#f08c00"); }
       if (!flatter && Math.random() < .006) teilchen(x + 2, sy - 9, { text: S.canvas.coo, vy: -5, life: 1.4, c: "#fff", });
     }
-    if (g.art === "alien" && g.t > 1 && g.t < g.dauer - 1) wunschBlase(g.text, g.f.x + g.f.w / 2, g.f.y + g.f.h - 12, false, 1, 0);
+    if ((g.art === "alien" || g.art === "teufel") && g.t > 1 && g.t < g.dauer - 1) wunschBlase(g.text, g.f.x + g.f.w / 2, g.f.y + g.f.h - 12, false, 1, 0);
   }
 }
 function zeichneTuerGast() {
@@ -1511,7 +1555,8 @@ function sagMehrere(texte, n = 3) {
   const leute = alle.filter(m => m.daten.zustand !== "ruht").sort(() => Math.random() - .5).slice(0, n);
   leute.forEach((m, i) => setTimeout(() => m.sag(pick(texte), 2.6), 300 + i * 900));
 }
-function starteSpezial(art = { station: "schwebe", loft: "strom", neon: "disco", beisl: "lokalrunde" }[stil]) {
+function starteSpezial(art = ({ station: "schwebe", loft: "strom", neon: "disco", beisl: "lokalrunde" }[stil] || (NEUSTIL[stil] || {}).spezial)) {
+  if (NEUSPEZIAL[art]) return NEUSPEZIAL[art]();
   if (art === "schwebe") { spezial.schwebeStart = T; spezial.schwebeBis = T + 14; sagMehrere(S.say.float);
     setTimeout(() => { const m = pick(alle); m && m.sag(S.say.gravity_back, 2.5); }, 14600); }
   if (art === "strom") { spezial.stromBis = T + 5; sagMehrere(S.say.blackout);
@@ -1535,8 +1580,9 @@ function updateSpezial(dt) {
   if (T < spezial.discoBis && Math.random() < dt * 4) teilchen(rnd(20, 360), rnd(70, 200), { text: "♪", vy: -10, life: 1.6, c: pick(["#ff5ec7", "#5ef1ff", "#ffe066"]) });
 }
 function zeichneSpezialLicht() {
+  zeichneNeuesLicht();
   if (T < spezial.stromBis) R(0, 0, W, H, "rgba(5,5,20,.72)");
-  if (T < spezial.schwebeBis) {
+  if (T < spezial.schwebeBis && !(T < (spezial.chorBis || 0))) {
     const an = Math.floor(T * 3) % 2; R(0, 0, W, 1.5, an ? "#e03131" : "#5c1f1f"); R(0, 0, W, H, an ? "rgba(224,49,49,.07)" : "rgba(0,0,0,0)");
     R(30, 46, 202, 7, "#3b0d0d"); txt(S.canvas.gravity_off, 131 - txtW(S.canvas.gravity_off) / 2, 47, an ? "#ff6b6b" : "#c92a2a");
   }
@@ -1544,6 +1590,275 @@ function zeichneSpezialLicht() {
     R(191.5, 0, .5, 5, "#adb5bd"); R(189, 5, 6, 6, "#ced4da"); for (let i = 0; i < 6; i++) P(189 + (i * 2 + Math.floor(T * 8)) % 6, 5 + (i * 3) % 6, "#fff");
     for (let i = 0; i < 14; i++) { const x = (i * 53 + T * 40) % W, y = 62 + (i * 37 + T * 25) % 148; R(x, y, 8, 4, ["rgba(255,94,199,.28)", "rgba(94,241,255,.28)", "rgba(255,224,102,.28)"][i % 3]); }
   }
+}
+
+/* ================================================================ Neue Stile: Zoo, Hölle, Himmel, Westküste
+   Jeder Stil bringt Hintergrund, Fensterblick, Wand-Deko, Chill-Ecke, Fenster-Gäste und ein eigenes Ereignis mit. */
+const NEUSTIL = {
+  zoo: {
+    hintergrund(F, r) {
+      F(0, 0, W, 56, "#2f6b3a");
+      for (let x = 2; x < W; x += 14) { F(x, 0, 3, 54, "#8fbc5a"); F(x, 0, .5, 54, "#b5d98a"); for (let y = 6; y < 54; y += 9) F(x - .5, y, 4, 1, "#5c8a35"); }
+      for (let i = 0; i < 40; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * 50); F(x, y, 5, 2, "#3f8f4a"); F(x + 1, y + 2, 3, 1, "#2b6e36"); }
+      F(0, 54, W, 3, "#6b4a2b"); F(0, 54, W, .5, "#8a6a3b");
+      F(0, 57, W, H - 57, "#d9c08a");
+      for (let i = 0; i < 260; i++) F(Math.floor(r() * W * 2) / 2, 57 + Math.floor(r() * (H - 57) * 2) / 2, 1.5 + Math.floor(r() * 3), .5, r() > .5 ? "#c9a96a" : "#e8d3a3");
+      for (let i = 0; i < 14; i++) { const x = Math.floor(r() * W), y = 62 + Math.floor(r() * (H - 66)); F(x, y, 2, 1.5, "#9c8a6a"); F(x + .5, y, 1, .5, "#bfae8c"); }
+      for (let i = 0; i < 8; i++) { const x = 20 + Math.floor(r() * 220), y = 70 + Math.floor(r() * 130); F(x, y, 1.5, 1.5, "#b39a68"); F(x - 1, y - 1.5, .8, .8, "#b39a68"); F(x + .5, y - 2, .8, .8, "#b39a68"); F(x + 2, y - 1.5, .8, .8, "#b39a68"); }
+    },
+    fenster(nacht) {
+      for (const f of FENSTER) {
+        const boden = f.y + f.h, r = zufall(f.x + 9);
+        for (let k = 0; k < 3; k++) { const tx = f.x + 6 + k * 20 + Math.floor(r() * 6), th = 10 + Math.floor(r() * 6); R(tx, boden - th - 6, 2, th, "#6b4a2b"); R(tx - 5, boden - th - 12, 12, 8, nacht ? "#1e3a24" : "#40c057"); R(tx - 3, boden - th - 14, 8, 3, nacht ? "#264d2e" : "#69db7c"); }
+        R(f.x, boden - 6, f.w, 6, nacht ? "#2b4a2b" : "#82c91e"); R(f.x, boden - 6, f.w, .5, nacht ? "#3d5c3d" : "#a9e34b");
+        for (let x = f.x; x < f.x + f.w; x += 5) R(x, boden - 9, 1, 6, "#8a6a3b");
+        R(f.x, boden - 8, f.w, .5, "#8a6a3b");
+      }
+      R(FENSTER[1].x + 30, FENSTER[1].y + FENSTER[1].h - 4, 16, 3, nacht ? "#1c3a5c" : "#4dabf7");   // Teich
+    },
+    rahmen: "#6b4a2b",
+    wand() {
+      R(30, 46, 202, 7, "#4a3520"); R(30, 46, 202, .5, "#8a6a3b"); txt(S.canvas.zoo_sign, 131 - txtW(S.canvas.zoo_sign) / 2, 47, "#c0eb75");
+      for (let x = 6; x < W; x += 23) { const l = 4 + (x * 7) % 9; R(x, 0, .8, l, "#2b8a3e"); P(x + .5, l, "#69db7c"); P(x - .5, l - 2, "#69db7c"); }
+      R(358, 26, 20, 30, "#495057"); R(359, 27, 18, 24, "#1c7ed6"); R(359, 27, 18, 3, "#74c0fc");   // Aquarium
+      for (let i = 0; i < 3; i++) { const fx = 360 + ((T * (6 + i * 3) + i * 7) % 15), fy = 33 + i * 5; R(fx, fy, 2.5, 1.5, ["#ff922b", "#ffd43b", "#f06595"][i]); P(fx - .8, fy + .5, ["#ff922b", "#ffd43b", "#f06595"][i]); }
+      if (Math.random() < .05) teilchen(362 + rnd(0, 12), 50, { vy: -6, life: 1.5, c: "#d0ebff" });
+      R(358, 51, 20, 5, "#343a40");
+    },
+    chill() {
+      txt(S.canvas.chill, 312, 140, "#2b8a3e", .5);
+      R(361, 166, 10, 10, "#a9744f"); R(361, 166, 10, 1, "#c48d55"); R(365.5, 140, 1.5, 26, "#8a6a3b");   // Palme
+      for (const [dx, dy, w] of [[-10, -2, 10], [1, -2, 10], [-7, -5, 6], [2, -5, 6], [-3, -7, 7]]) { R(366 + dx, 140 + dy, w, 2, "#2f9e44"); R(366 + dx, 140 + dy, w, .5, "#69db7c"); }
+      // Flamingo
+      const fx = 376, fy = 186, s = Math.round(Math.sin(T * 1.2));
+      R(fx, fy - 6, .6, 6, "#e64980"); R(fx - 3, fy - 11, 6, 4, "#f783ac"); R(fx - 3, fy - 11, 6, .5, "#faa2c1");
+      R(fx + 2, fy - 16 + s, .8, 6, "#f783ac"); R(fx + 2, fy - 17 + s, 2, 2, "#f783ac"); P(fx + 4, fy - 16 + s, "#212529"); P(fx + 3, fy - 16.5 + s, DUNKEL);
+    },
+    chillKlick() { teilchen(378, 168, { text: "SQUAWK", vy: -8, life: 1.5, c: "#f783ac" }); ton([[900, .05], [700, .08]]); },
+    gaeste: ["giraffe", "papagei", "affe", "papagei"],
+    spezial: "fuetterung",
+  },
+  hoelle: {
+    hintergrund(F, r) {
+      F(0, 0, W, 56, "#2b0a0a");
+      for (let y = 0; y < 54; y += 6) for (let x = ((y / 6) % 2) * 7; x < W; x += 14) { F(x, y, 13, 5, r() > .5 ? "#3a1010" : "#2f0c0c"); F(x, y, 13, .5, "#4a1616"); }
+      for (let i = 0; i < 14; i++) { let x = Math.floor(r() * W), y = Math.floor(r() * 50); for (let k = 0; k < 6; k++) { F(x, y, 1, 1, "#ff6b00"); x += r() > .5 ? 1 : -1; y += 1; } }
+      F(0, 54, W, 3, "#1a0505"); F(0, 56, W, 1, "#ff4500");
+      F(0, 57, W, H - 57, "#1c1414");
+      for (let y = 57; y < H; y += 16) { F(0, y, W, .5, "#c2410c"); for (let x = (((y - 57) / 16) % 2) * 8; x < W; x += 16) F(x, y, .5, 16, "#a1360a"); }
+      for (let i = 0; i < 40; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 58)), .5, .5, "#ff922b");
+      for (let i = 0; i < 30; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 58)), 3, .5, "#2a1c1c");
+    },
+    himmelFarbe(t) { return t < .35 ? "#3b0000" : t < .7 ? "#8a1c00" : "#ff4500"; },
+    fenster() {
+      for (const f of FENSTER) {
+        const boden = f.y + f.h, r = zufall(f.x + 3);
+        for (let x = f.x; x < f.x + f.w; x += 4) { const hh = 8 + Math.floor(r() * 12); R(x, boden - 6 - hh, 4, hh, "#1a0505"); P(x + 2, boden - 6 - hh, "#2b0a0a"); }
+        R(f.x, boden - 6, f.w, 6, "#ff6b00"); R(f.x, boden - 6, f.w, 1, "#ffd43b");
+        for (let i = 0; i < 4; i++) { const bx = f.x + ((i * 17 + T * 6) % f.w), b = Math.sin(T * 3 + i) > .6; if (b) R(bx, boden - 7, 2, 1, "#ffe066"); }
+      }
+      for (let i = 0; i < 10; i++) { const x = (i * 29 + T * 8) % 240, y = 40 - ((i * 13 + T * 12) % 34); if (imFenster(x, y)) P(x, y, "#ffa94d"); }
+    },
+    rahmen: "#111111",
+    wand() {
+      R(30, 46, 202, 7, "#120404"); R(30, 46, 202, .5, "#ff4500"); txt(S.canvas.hell_sign, 131 - txtW(S.canvas.hell_sign) / 2, 47, "#ff6b00");
+      for (const x of [95, 167]) { R(x - .5, 18, 1.5, 8, "#495057"); const fl = Math.sin(T * 14 + x) > 0; R(x - 1.5, 13, 3.5, 5, fl ? "#ff922b" : "#ff6b00"); R(x - .5, 11, 1.5, 3, "#ffe066"); }
+      R(358, 26, 20, 32, "#343a40"); R(360, 34, 16, 14, "#1a0505"); R(361, 38, 14, 10, Math.sin(T * 8) > 0 ? "#ff6b00" : "#ff922b"); R(362, 30, 12, 2, "#868e96");   // Ofen
+      if (Math.random() < .08) rauch(368, 26, 1);
+    },
+    chill() {
+      txt(S.canvas.chill, 312, 140, "#ff6b00", .5);
+      R(356, 170, 26, 14, "#495057"); R(357, 171, 24, 6, "#ff6b00"); R(357, 171, 24, 1, "#ffd43b"); R(356, 170, 26, .5, "#868e96");   // Lava-Whirlpool
+      for (let i = 0; i < 3; i++) if (Math.sin(T * 4 + i * 2) > .7) R(359 + i * 7, 170, 2, 1.5, "#ffe066");
+      R(362, 150, 14, 10, "#212529"); txt("666", 363, 152, "#ff6b00", .5);
+    },
+    chillKlick() { for (let i = 0; i < 8; i++) teilchen(369 + rnd(-10, 10), 170, { vy: -rnd(8, 18), vx: rnd(-4, 4), g: 30, life: 1.2, c: pick(["#ff6b00", "#ffd43b", "#ff922b"]) }); ton([[120, .2]]); },
+    gaeste: ["fledermaeuse", "teufel", "feuerball", "fledermaeuse"],
+    spezial: "hitzewelle",
+  },
+  himmel: {
+    hintergrund(F, r) {
+      F(0, 0, W, 28, "#e7f5ff"); F(0, 28, W, 26, "#d0ebff");
+      for (let i = 0; i < 18; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * 48); F(x, y, 14, 4, "#ffffff"); F(x + 3, y - 2, 8, 2, "#ffffff"); F(x, y + 4, 14, .5, "#dbe4ff"); }
+      F(0, 54, W, 3, "#f2c94c"); F(0, 54, W, .5, "#fff3bf");
+      F(0, 57, W, H - 57, "#f8f9fa");
+      for (let i = 0; i < 60; i++) { const x = Math.floor(r() * W), y = 58 + Math.floor(r() * (H - 60)); F(x, y, 8, 3, "#ffffff"); F(x, y + 3, 8, .5, "#e9ecef"); F(x + 2, y - 1, 4, 1, "#ffffff"); }
+      for (let i = 0; i < 30; i++) F(Math.floor(r() * W), 58 + Math.floor(r() * (H - 58)), .5, .5, "#ffd43b");
+    },
+    himmelFarbe(t) { return t < .4 ? "#74c0fc" : t < .75 ? "#a5d8ff" : "#d0ebff"; },
+    fenster() {
+      for (const f of FENSTER) { const boden = f.y + f.h; for (let x = f.x - 4; x < f.x + f.w; x += 9) { R(x, boden - 6, 12, 6, "#ffffff"); R(x + 2, boden - 9, 7, 4, "#ffffff"); } }
+      const g = FENSTER[1], gx = g.x + g.w / 2;   // goldenes Tor
+      R(gx - 10, g.y + 10, 1.5, 18, "#f2c94c"); R(gx + 8.5, g.y + 10, 1.5, 18, "#f2c94c"); R(gx - 10, g.y + 9, 20, 1.5, "#f2c94c");
+      for (let x = gx - 7; x < gx + 8; x += 3) R(x, g.y + 11, .7, 17, "#ffe066");
+      for (let i = 0; i < 5; i++) R(FENSTER[0].x + 6 + i * 3, FENSTER[0].y + 2, .7, 14, "rgba(255,243,191,.6)");
+    },
+    rahmen: "#f2c94c",
+    wand() {
+      R(30, 46, 202, 7, "#fff9db"); R(30, 46, 202, .5, "#f2c94c"); txt(S.canvas.heaven_sign, 131 - txtW(S.canvas.heaven_sign) / 2, 47, "#e8b04a");
+      R(360, 26, 16, 30, "rgba(0,0,0,0)"); R(362, 26, 2, 30, "#f2c94c"); R(362, 26, 12, 2, "#f2c94c"); R(372, 26, 2, 22, "#f2c94c");   // Harfe
+      for (let i = 0; i < 5; i++) R(364.5 + i * 1.6, 28, .4, 20 - i * 2, "#fff3bf");
+    },
+    chill() {
+      txt(S.canvas.chill, 312, 140, "#e8b04a", .5);
+      for (const [x, y, w] of [[356, 174, 28], [358, 168, 22], [362, 163, 14]]) { R(x, y, w, 6, "#ffffff"); R(x, y + 6, w, .5, "#dee2e6"); }   // Wolken-Sofa
+      R(363, 148, 10, 2, "#ffe066"); R(364, 147, 8, 1, "#fff3bf");   // Heiligenschein-Lampe
+      if (Math.random() < .03) teilchen(368, 147, { vy: -4, life: 1.4, c: "#fff3bf" });
+    },
+    chillKlick() { for (let i = 0; i < 4; i++) teilchen(368 + rnd(-6, 6), 160, { text: "♪", vy: -8, vx: rnd(-3, 3), life: 1.6, c: "#f2c94c" }); ton([[784, .15], [988, .15], [1175, .25]]); },
+    gaeste: ["engel", "regenbogen", "taube_weiss", "engel"],
+    spezial: "chor",
+  },
+  west: {
+    hintergrund(F, r) {
+      F(0, 0, W, 56, "#f4b183");
+      for (let i = 0; i < 200; i++) F(Math.floor(r() * W * 2) / 2, Math.floor(r() * 108) / 2, .5, .5, r() > .5 ? "#e8a070" : "#fcc8a0");
+      F(0, 40, W, 14, "#adb5bd");
+      for (let x = 0; x < W; x += 24 + Math.floor(r() * 16)) { const c = ["#7048e8", "#12b886", "#fab005", "#e64980", "#228be6"][Math.floor(r() * 5)]; F(x, 42, 12 + Math.floor(r() * 10), 8, c); F(x + 2, 44, 6, 1, "#fff"); F(x + 3, 47, 8, 1, DUNKEL); }
+      F(0, 54, W, 3, "#495057"); F(0, 54, W, .5, "#868e96");
+      F(0, 57, W, H - 57, "#ced4da");
+      for (let i = 0; i < 25; i++) { let x = Math.floor(r() * W), y = 58 + Math.floor(r() * (H - 60)); for (let k = 0; k < 5; k++) { F(x, y, 1, .5, "#868e96"); x += 1; y += r() > .5 ? .5 : -.5; } }
+      for (let x = 0; x < W; x += 32) F(x, 57, .5, H - 57, "#b8bfc6");
+      // halbes Basketballfeld rechts
+      F(262, 100, .5, 110, "#ffffff"); F(262, 100, 120, .5, "#ffffff"); F(262, 209.5, 120, .5, "#ffffff");
+      for (let a = 0; a < 40; a++) { const w = a / 40 * Math.PI; F(322 + Math.cos(w) * 30, 100 + Math.sin(w) * 22, .7, .7, "#e8590c"); }
+    },
+    himmelFarbe(t) { return t < .3 ? "#845ef7" : t < .6 ? "#f783ac" : "#ff922b"; },
+    fenster() {
+      for (const f of FENSTER) {
+        const boden = f.y + f.h;
+        R(f.x, boden - 9, f.w, 3, "#1971c2"); R(f.x, boden - 9, f.w, .5, "#74c0fc");   // Meer
+        R(f.x, boden - 6, f.w, 6, "#343a40"); for (let x = f.x; x < f.x + f.w; x += 8) R(x, boden - 3.5, 4, .5, "#fab005");
+        const r = zufall(f.x + 21);
+        for (let k = 0; k < 2; k++) { const px = f.x + 8 + k * 30 + Math.floor(r() * 8); R(px, boden - 26, 1.2, 20, "#2b1a10");
+          for (const [dx, dy] of [[-6, 0], [1, 0], [-4, -2], [1, -2]]) R(px + dx, boden - 27 + dy, 6, 1.2, "#2b1a10"); }
+      }
+      R(FENSTER[2].x + 20, FENSTER[2].y + FENSTER[2].h - 15, 14, 6, "#ffd43b"); R(FENSTER[2].x + 22, FENSTER[2].y + FENSTER[2].h - 17, 10, 2, "#ffe066");   // Sonne am Horizont
+    },
+    rahmen: "#495057",
+    wand() {
+      R(30, 46, 202, 7, "#212529"); R(30, 46, 202, .5, "#fab005"); txt(S.canvas.west_sign, 131 - txtW(S.canvas.west_sign) / 2, 47, "#fab005");
+      R(358, 40, 22, 14, "#212529"); R(358, 40, 22, 1, "#495057");   // Boombox
+      for (const bx of [362, 374]) { const p = Math.sin(T * 10) > 0 ? 3.5 : 3; R(bx - p / 2, 47 - p / 2, p, p, "#868e96"); R(bx - .8, 46.2, 1.6, 1.6, "#212529"); }
+      R(366, 42, 4, 2, "#fab005"); R(359, 38, 20, 1, "#adb5bd");
+      if (Math.random() < .03) teilchen(369, 38, { text: "♪", vy: -8, vx: rnd(-3, 3), life: 1.4, c: "#fab005" });
+    },
+    chill() {
+      txt(S.canvas.chill, 312, 140, "#fab005", .5);
+      R(370, 122, 1.5, 60, "#495057"); R(360, 122, 14, 9, "#f8f9fa"); U(360, 122, 14, 9, "#495057"); R(364, 125, 6, 4, "rgba(0,0,0,0)"); U(364, 125, 6, 4, "#e03131");   // Korb
+      R(363, 131, 8, 1, "#e8590c"); for (let i = 0; i < 4; i++) R(363.5 + i * 2, 132, .5, 4, "#f8f9fa");
+      const bx = 362 + Math.abs(((T * 8) % 20) - 10) * .3, by = 172 - Math.abs(Math.sin(T * 3)) * 12; R(bx, by, 4, 4, "#e8590c"); R(bx + 1.5, by, .5, 4, "#212529");
+    },
+    chillKlick() { teilchen(367, 126, { text: "SWISH!", vy: -8, life: 1.5, c: "#fab005" }); ton([[523, .06], [784, .1]]); },
+    gaeste: ["lowrider", "skater", "moewe", "lowrider"],
+    spezial: "blockparty",
+  },
+};
+// Gäste vor dem Fenster: Startwerte und Zeichnen
+const NEUGAST_START = {
+  giraffe: () => ({ x: -12, v: 6 }), papagei: () => ({ x: -8, y: rnd(12, 26), v: 26, c: pick(["#e03131", "#1c7ed6", "#40c057"]) }),
+  affe: () => ({ x: -10, v: 18 }), fledermaeuse: () => ({ x: 250, y: rnd(12, 24), v: -34 }), feuerball: () => ({ x: rnd(20, 160), y: 6, dauer: 1.3 }),
+  teufel: f => ({ f, dauer: 6.5, L: { art: "alien", haut: "#e03131" }, text: pick(S.say.window_devil), teufel: 1 }),
+  engel: () => ({ x: -12, y: 22, v: 10 }), regenbogen: () => ({ dauer: 9 }), taube_weiss: () => ({ x: 250, y: rnd(12, 24), v: -20 }),
+  lowrider: () => ({ x: -30, v: 16 }), skater: () => ({ x: 250, v: -22 }), moewe: () => ({ x: -8, y: rnd(10, 22), v: 18 }),
+};
+const NEUGAST_ZEICHNE = {
+  giraffe(g) {
+    const x = Math.round(g.x), b = FENSTER[0].y + FENSTER[0].h, w = Math.sin(T * 6) * .8;
+    R(x - 6, b - 12, 12, 6, "#f2c14e"); for (let i = 0; i < 4; i++) R(x - 5 + i * 3, b - 6, 1, 6, "#f2c14e");
+    R(x + 4, b - 30, 2.5, 18, "#f2c14e"); R(x + 3, b - 33 + w, 6, 3, "#f2c14e"); P(x + 7, b - 32.5 + w, DUNKEL); R(x + 4, b - 35 + w, .7, 2, "#8a6a3b"); R(x + 6, b - 35 + w, .7, 2, "#8a6a3b");
+    for (let i = 0; i < 8; i++) R(x - 5 + (i * 5) % 11, b - 11 + (i % 2) * 2, 2, 1.5, "#a0522d"); for (let i = 0; i < 4; i++) R(x + 4.5, b - 28 + i * 4, 1.2, 1.2, "#a0522d");
+  },
+  papagei(g) { const x = Math.round(g.x), y = Math.round(g.y), f = Math.floor(T * 10) % 2; R(x, y, 4, 2.5, g.c); R(x + 3, y - 1.5, 2.5, 2, g.c); P(x + 5.5, y - 1, "#ffd43b"); R(x - 3, y + .5, 3, 1, "#1c7ed6"); R(x + 1, y - (f ? 2 : -2), 2.5, 1.5, "#ffd43b"); },
+  affe(g) { const x = Math.round(g.x), y = 12 + Math.abs(Math.sin(T * 3)) * 8; R(0, 10, 240, .5, "#8a6a3b"); R(x, 10, .5, y - 10, "#8a6a3b"); R(x - 2, y, 5, 5, "#8d5524"); R(x - 1.5, y - 3, 4, 3.5, "#8d5524"); R(x - .5, y - 2, 2, 2, "#e9d3b5"); P(x, y - 1.5, DUNKEL); R(x + 3, y + 3, 3, .8, "#8d5524"); },
+  fledermaeuse(g) { for (let i = 0; i < 5; i++) { const x = Math.round(g.x + i * 7), y = Math.round(g.y + Math.sin(T * 8 + i) * 2 + (i % 2) * 4), f = Math.floor(T * 12 + i) % 2; R(x, y, 2, 1.5, "#1b1a22"); R(x - 2, y - (f ? 1 : 0), 2, 1, "#1b1a22"); R(x + 2, y - (f ? 1 : 0), 2, 1, "#1b1a22"); P(x + .5, y + .5, "#ff6b6b"); } },
+  feuerball(g) { const k = g.t / g.dauer, x = g.x + k * 60, y = g.y + k * 28; R(x - 1.5, y - 1.5, 3.5, 3.5, "#ffd43b"); for (let i = 1; i < 8; i++) P(x - i * 2, y - i * .9, i < 3 ? "#ff922b" : "#ff4500"); },
+  engel(g) {
+    const x = Math.round(g.x), y = Math.round(g.y + Math.sin(T * 1.5) * 2), f = Math.floor(T * 4) % 2;
+    R(x - 6, y - 14 - f, 4, 5, "#ffffff"); R(x + 3, y - 14 - f, 4, 5, "#ffffff");
+    figur({ art: "mensch", haut: "#f1c7a0", haar: "#ffe066", frisur: "lang", shirt: "#ffffff", hose: "#f8f9fa" }, x, y, { pose: "stand", sitzt: true, phase: 2 });
+    R(x - 3, y - 24, 6, 1, "#ffd43b"); R(x + 4, y - 12, 3, 4, "#f2c94c");
+  },
+  regenbogen(g) { const a = Math.min(1, g.t / 1.5, (g.dauer - g.t) / 1.5); ["#ff6b6b", "#ffa94d", "#ffe066", "#69db7c", "#74c0fc", "#b197fc"].forEach((c, i) => { for (let k = 0; k < 120; k++) { const w = k / 120 * Math.PI, rx = 110 - i * 2.5; const x = 131 + Math.cos(w) * rx, y = 46 - Math.sin(w) * (rx * .35); if (Math.random() < a) P(x, y, c); } }); },
+  taube_weiss(g) { const x = Math.round(g.x), y = Math.round(g.y), f = Math.floor(T * 9) % 2; R(x, y, 4, 2, "#ffffff"); R(x - 1.5, y - .5, 2, 1.5, "#ffffff"); P(x - 2, y, "#fab005"); R(x + 1, y - (f ? 2 : -1.5), 2.5, 1.5, "#e9ecef"); },
+  lowrider(g) {
+    const x = Math.round(g.x), b = FENSTER[0].y + FENSTER[0].h - 3, hops = Math.abs(Math.sin(T * 6)) * 3;
+    R(x, b - 6 - hops, 26, 4, "#7048e8"); R(x + 6, b - 9 - hops, 13, 3, "#7048e8"); R(x + 8, b - 8.5 - hops, 4, 2, "#a5d8ff"); R(x + 13, b - 8.5 - hops, 4, 2, "#a5d8ff"); R(x, b - 4 - hops, 26, .5, "#ffd43b");
+    for (const rx of [x + 4, x + 20]) { R(rx - 2, b - 2, 4, 3, "#212529"); R(rx - .8, b - 1, 1.6, 1.6, "#ced4da"); }
+  },
+  skater(g) { const x = Math.round(g.x), b = FENSTER[0].y + FENSTER[0].h - 3; R(x - 4, b - 1, 9, 1, "#e8590c"); P(x - 3, b, DUNKEL); P(x + 3, b, DUNKEL); figur({ art: "mensch", haut: "#c68b5e", haar: "#1b1a22", frisur: "kappe", kappe: "#e03131", shirt: "#fab005", hose: "#1f3b5c" }, x, b - 1, { pose: "stand", sitzt: true, phase: 4 }); },
+  moewe(g) { const x = Math.round(g.x), y = Math.round(g.y), f = Math.floor(T * 7) % 2; R(x - 3, y - (f ? 1 : 0), 3, .8, "#f8f9fa"); R(x + 1, y - (f ? 1 : 0), 3, .8, "#f8f9fa"); R(x, y, 1.5, 1.2, "#ced4da"); },
+  // Mitarbeiter auf Ausflug: im All schwebend vorbei, sonst draußen am Fenster vorbeispazierend
+  ausflug(g) {
+    const x = Math.round(g.x), y = Math.round(g.y + Math.sin(T * 1.4) * 2);
+    figur(g.L, x, y, { pose: "wave", sitzt: true, phase: 3 });
+    R(x - 6, y - 26, 12, 12, "rgba(165,216,255,.35)"); U(x - 6, y - 26, 12, 12, "rgba(255,255,255,.7)");
+  },
+  teufel(g) {
+    const f = g.f, cx = f.x + f.w / 2, auf = Math.min(1, g.t / .8, (g.dauer - g.t) / .8), hy = f.y + f.h + 2 - auf * 12;
+    kopf(g.L, cx - 4, hy, g.t > 2 && g.t < 4.5 ? "wave" : "stand", false, { phase: 5 });
+    R(cx - 4, hy - 3, 1.5, 3, "#212529"); R(cx + 2.5, hy - 3, 1.5, 3, "#212529"); R(cx - 8, hy + 6, 2, 3, "#e03131"); R(cx + 6, hy + 6, 2, 3, "#e03131");
+  },
+  spaziergang(g) { const x = Math.round(g.x), b = FENSTER[0].y + FENSTER[0].h - 1; figur(g.L, x, b, { pose: "walk", sitzt: true, phase: 1 }); wetterAuf(g.wetter, x, b, 2); },
+};
+
+/* ---------- Wetter draußen (zufällig, passend zur Jahreszeit) und Ausflüge an die frische Luft */
+function neuesWetter() {
+  const m = HEUTE.getMonth() + 1, r = Math.random();
+  const art = [12, 1, 2].includes(m) ? (r < .45 ? "schnee" : r < .65 ? "regen" : r < .85 ? "sonne" : "nebel")
+    : [6, 7, 8].includes(m) ? (r < .6 ? "sonne" : r < .8 ? "regen" : "wind")
+      : (r < .4 ? "regen" : r < .8 ? "sonne" : "wind");
+  return { art, bis: T + rnd(1500, 3600) };
+}
+let wetter = neuesWetter();
+function wetterJetzt() {
+  if (T > wetter.bis) wetter = neuesWetter();
+  if (stil === "station") return "weltall";
+  if (stil === "hoelle") return "hitze";
+  if (stil === "himmel") return "wolken";
+  if (stil === "west") return Math.random() < .2 ? "regen" : "sonne";
+  return wetter.art;
+}
+// Wetter am Kopf eines Mitarbeiters, der von draußen kommt
+function wetterAuf(art, x, y, stark = 1) {
+  const hy = y - 22;
+  if (art === "schnee") { R(x - 4, hy - 1, 8, 1.5, "#ffffff"); R(x - 5, y - 13, 2, 1, "#ffffff"); R(x + 3, y - 13, 2, 1, "#ffffff"); if (Math.random() < .05 * stark) teilchen(x + rnd(-4, 4), hy, { vy: 6, vx: rnd(-2, 2), life: 1.2, c: "#ffffff" }); }
+  if (art === "regen") { R(x - 4, hy, 8, .5, "#74c0fc"); if (Math.random() < .12 * stark) teilchen(x + rnd(-4, 4), hy + 2, { vy: 14, g: 40, life: .7, c: "#4dabf7" }); }
+  if (art === "sonne" || art === "sonnenbrille") { R(x - 3, hy + 3, 3, 1.5, DUNKEL); R(x + .5, hy + 3, 3, 1.5, DUNKEL); R(x, hy + 3.3, .5, .5, DUNKEL); }
+  if (art === "wind") { for (let i = 0; i < 3; i++) R(x - 6 - i * 2 + Math.sin(T * 10 + i) * 1.5, hy + i, 3, .5, "#adb5bd"); }
+  if (art === "nebel") { if (Math.random() < .06) teilchen(x + rnd(-5, 5), hy + 4, { vy: -2, vx: rnd(-2, 2), life: 2, c: "rgba(206,212,218,.8)", s: 2 }); }
+  if (art === "weltall") { R(x - 4, hy, 8, 1, "#a5d8ff"); P(x - 5, y - 10, "#d0ebff"); P(x + 4, y - 9, "#d0ebff"); }
+  if (art === "hitze") { R(x - 3, hy + 1, 1, 1, "#343a40"); R(x + 2, hy + 5, 1, 1, "#343a40"); if (Math.random() < .08) rauch(x, hy - 1, 1); }
+  if (art === "wolken") { R(x - 3, hy - 4, 6, 1, "#ffd43b"); R(x + 4, y - 12, 2, 3, "#ffffff"); }
+}
+// Fenster-Wetter für Stile mit Straße oder Wiese (Schnee oder Regen draußen)
+function zeichneFensterWetter() {
+  if (["station", "hoelle", "himmel", "neon"].includes(stil)) return;
+  const art = wetter.art;
+  if (art === "schnee" && !(FEST.advent || FEST.weihnachten)) for (const s of SCHNEE) { const x = s.x + Math.sin(T + s.o) * 2, y = 8 + ((s.o + T * s.v) % 34); if (imFenster(x, y)) P(x, y, "#ffffff"); }
+  if (art === "regen") for (let i = 0; i < 40; i++) { const x = (i * 37 + Math.floor(T * 60) * 3) % 240, y = 8 + ((i * 19 + T * 80) % 34); if (imFenster(x, y)) { P(x, y, "#a5b8d0"); if (imFenster(x, y + 1)) P(x, y + 1, "#8ca0bd"); } }
+  if (art === "nebel") for (const f of FENSTER) R(f.x, f.y, f.w, f.h, "rgba(222,226,230,.35)");
+}
+
+/* ---------- Ereignisse der neuen Stile */
+const NEUSPEZIAL = {
+  fuetterung() {   // Fütterungszeit: der Tierpfleger bringt Bananen
+    tuerOffenBis = T + 3;
+    besucher.push(new Besucher({ name: S.people.keeper, art: "mensch", haut: "#e0ac69", haar: "#8d5524", frisur: "kappe", kappe: "#2b8a3e", shirt: "#5c940d", hose: "#5c4425" },
+      [{ geh: { x: 150, y: 114 }, tempo: 24 }, { sag: S.say.feeding, warte: 2.5 },
+        { tu: () => { spezial.jubelBis = T + 6; for (let i = 0; i < 24; i++) teilchen(150 + rnd(-30, 30), 100, { vy: -rnd(15, 30), vx: rnd(-25, 25), g: 60, life: 1.6, c: "#ffe066", s: 2 }); ton(TON_JUBEL); sagMehrere(S.say.yum_banana, 4); } },
+        { warte: 3 }, { geh: ORTE.tuer, tempo: 24 }, { tu: () => { tuerOffenBis = T + 2; } }]));
+  },
+  hitzewelle() { spezial.hitzeBis = T + 10; sagMehrere(S.say.heat, 4); },
+  chor() { spezial.chorBis = T + 10; spezial.schwebeStart = T; spezial.schwebeBis = T + 10; ton([[523, .3], [659, .3], [784, .3], [1047, .5]]); sagMehrere(S.say.choir, 4); },
+  blockparty() { spezial.discoBis = T + 9; spezial.blockparty = T + 9; ton([[196, .15], [262, .15], [196, .15], [330, .2]]); sagMehrere(S.say.blockparty, 4); },
+};
+function zeichneNeuesLicht() {
+  if (T < (spezial.hitzeBis || 0)) {
+    R(0, 0, W, H, `rgba(255,80,0,${(.08 + Math.sin(T * 4) * .04).toFixed(3)})`);
+    for (const m of alle) if (Math.random() < .05) teilchen(m.x + rnd(-3, 3), m.y - 20, { vy: 8, g: 30, life: .8, c: "#74c0fc" });
+  }
+  if (T < (spezial.chorBis || 0)) for (const m of alle) { const hy = m.y - 25 + schwebeY(m.phase); R(m.x - 3, hy, 6, 1, "#ffd43b"); R(m.x - 2, hy - .5, 4, .5, "#fff3bf"); }
 }
 
 /* ================================================================ Daten, Aufgaben */
@@ -1876,7 +2191,8 @@ function zeigePanel(m) {
   else html += `<h3>${esc(tf(S.panel.message_to, { name: L.name }))}</h3>
     <form id="nachricht" class="nachricht"><select name="art">${S.panel.kinds.map(o => `<option>${esc(o)}</option>`).join("")}</select>
     <input type="text" name="text" placeholder="${esc(m === clawdi ? S.panel.msg_ph_claude : S.panel.msg_ph)}" required>
-    <button class="px">${S.panel.send}</button></form>
+    <button class="px">${S.panel.send}</button>
+    <label class="leer" style="display:flex;gap:4px;align-items:center;flex-basis:100%"><input type="checkbox" name="sofort" checked style="width:14px;height:14px"> ${esc(S.panel.send_now)}</label></form>
     <p class="leer">${esc(tf(S.panel.carries, { name: L.name, project: m === clawdi ? "" : tf(S.panel.carries_project, { project: d.name }) }))}</p>`;
   const box = document.getElementById("panelBox"); box.innerHTML = html;
   document.getElementById("panel").style.display = "flex";
@@ -1974,6 +2290,7 @@ function zeigePanel(m) {
   box.querySelectorAll("form.antwort").forEach(fo => fo.onsubmit = async ev => {
     ev.preventDefault(); const t = fo.querySelector("input").value.trim(); if (!t) return;
     if (await anClaude(m, tf(S.panel.prefix_answer, { question: fo.dataset.frage, text: t }))) {
+      starteDirekt(m === clawdi ? "General" : d.ziel || d.name, tf(S.panel.prefix_answer, { question: fo.dataset.frage, text: t }));
       const cb = box.querySelector(`input[type=checkbox][data-k="${CSS.escape(fo.dataset.k)}"]`); if (cb) { cb.checked = true; hake(cb, m); }
     }
   });
@@ -1982,12 +2299,20 @@ function zeigePanel(m) {
     const text = d.rolle === "design" ? tf(S.panel.prefix_design, { kind: fo.art.value, text: t })
       : d.rolle === "hr" ? tf(S.panel.prefix_idea, { name: fo.name.value.trim(), text: t, member: fo.mitarbeiter.value.trim(), kind: fo.art.value })
       : tf(S.panel.prefix_msg, { kind: fo.art.value, text: t });
-    if (await anClaude(m, text)) { fo.text.value = ""; schliessePanel(); }
+    if (await anClaude(m, text)) {
+      if (!d.rolle && fo.sofort && fo.sofort.checked) starteDirekt(m === clawdi ? "General" : d.ziel || d.name, text);
+      fo.text.value = ""; schliessePanel();
+    }
   };
 }
 function panelInEingabe() {
   const box = document.getElementById("panelBox");
   return [...box.querySelectorAll("input[type=text]")].some(i => i.value) || box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+}
+async function starteDirekt(projekt, text) {   // Nachricht gleich an Claude geben (passende Sitzung oder neue)
+  const r = await fetch("/claude-start", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ projekt, todo: text, antwort: S.panel.direct_note }).toString() }).catch(() => null);
+  if (r && r.ok) { meldung(tf(S.msg.run_started, { todo: esc(text) }), clawdi); if (clawdi) clawdi.sag(S.say.on_it, 2.5); setTimeout(() => ladeDaten(), 1500); }
 }
 async function anClaude(m, text, projektVorgabe = "") {
   const projekt = projektVorgabe || (m === clawdi ? "General" : m.daten.ziel || m.daten.name);
@@ -2112,7 +2437,8 @@ function hotspots() {
   add(294, 188, 60, 18, h.sofa, () => schickeLos("sofa"));
   add(360, 195, 18, 9, h.basket, () => { katze.ziel = { x: 369, y: 199, dann: () => { katze.zustand = "schlaf"; katze.bis = T + 25; } }; });
   if (FEST.advent || FEST.weihnachten) add(360, 68, 25, 38, h.tree, () => { konfetti(372, 80, 20); ton(TON_JUBEL); });
-  add(354, 118, 30, 70, h.chill[stil], () => {
+  add(354, 118, 30, 70, h.chill[stil] || "", () => {
+    if (NEUSTIL[stil]) return NEUSTIL[stil].chillKlick();
     if (stil === "station") for (let i = 0; i < 10; i++) teilchen(360 + rnd(0, 18), 176, { vy: -rnd(10, 20), life: 2, c: "#d0ebff" });
     else if (stil === "loft") { teilchen(366, 150, { vy: -5, vx: 6, g: 80, life: 1.2, c: "#c92a2a", s: 2 }); wort(S.canvas.oops, 366, 140, "#fff"); }
     else if (stil === "neon") { for (let i = 0; i < 6; i++) teilchen(361, 150, { vy: -rnd(4, 10), vx: rnd(-3, 3), life: 1.5, c: pick(["#ff8fd8", "#5ef1ff", "#ffe066"]), s: 2 }); }
@@ -2121,6 +2447,7 @@ function hotspots() {
   if (stil === "beisl") add(161, 16, 12, 12, h.dart, () => { spezial.dartBis = T + 15; spezial.dartX = Math.round(rnd(-3, 3)); spezial.dartY = Math.round(rnd(-3, 3)); const m = pick(alle); if (m) m.sag(!spezial.dartX && !spezial.dartY ? S.say.bullseye : pick(S.say.darts), 2); });
   if (stil === "neon") add(326, 8, 44, 12, h.disco, () => starteSpezial("disco"));
   if (stil === "station") add(30, 45, 202, 9, h.gravity, () => starteSpezial("schwebe"));
+  if (NEUSTIL[stil]) add(30, 45, 202, 9, h.event[stil], () => starteSpezial());
   if (stil === "beisl") add(30, 45, 202, 9, h.round, () => starteSpezial("lokalrunde"));
   if (stil === "loft") add(0, 0, W, 7, h.lights, () => starteSpezial("strom"));
   return L;

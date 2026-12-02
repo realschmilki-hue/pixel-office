@@ -17,7 +17,11 @@
       "station": "Space station",
       "loft": "Loft",
       "neon": "Neon",
-      "beisl": "Beisl (Viennese pub)"
+      "beisl": "Beisl (Viennese pub)",
+      "zoo": "Zoo",
+      "hoelle": "Hell",
+      "himmel": "Heaven",
+      "west": "Westside 90s"
     },
     "months": [
       "January",
@@ -102,7 +106,11 @@
         "station": "Server rack",
         "loft": "Record player",
         "neon": "Arcade machine",
-        "beisl": "Jukebox"
+        "beisl": "Jukebox",
+        "zoo": "Aquarium",
+        "hoelle": "Furnace",
+        "himmel": "Harp",
+        "west": "Boombox"
       },
       "tv": "TV: switch channel",
       "table": "Table: order food",
@@ -113,17 +121,31 @@
         "station": "Hydro garden",
         "loft": "Bookshelf",
         "neon": "Lava lamp",
-        "beisl": "Tiled stove"
+        "beisl": "Tiled stove",
+        "zoo": "Palm and flamingo",
+        "hoelle": "Lava hot tub",
+        "himmel": "Cloud sofa",
+        "west": "Basketball hoop"
       },
       "dart": "Dartboard",
       "disco": "Neon sign: disco!",
       "gravity": "Station sign: gravity off!",
       "round": "Pub sign: a round on the house!",
-      "lights": "Fairy lights: blackout!"
+      "lights": "Fairy lights: blackout!",
+      "event": {
+        "zoo": "Sign: feeding time!",
+        "hoelle": "Sign: heat wave!",
+        "himmel": "Sign: angel choir!",
+        "west": "Sign: block party!"
+      }
     },
     "paused": "PAUSE",
     "stats_dept": "STATS DEPT",
-    "plate_stats": "STATISTICS"
+    "plate_stats": "STATISTICS",
+    "zoo_sign": "OFFICE ZOO * FEEDING AT NOON",
+    "hell_sign": "HELL INC. * NO REFUNDS",
+    "heaven_sign": "CLOUD NINE OFFICES",
+    "west_sign": "WESTSIDE OFFICE * EST. 1993"
   },
   "people": {
     "boss": "Director Walrus",
@@ -179,7 +201,8 @@
       ]
     },
     "cleaner": "Moppi",
-    "stats": "Prof. Uhu"
+    "stats": "Prof. Uhu",
+    "keeper": "Zookeeper Zeno"
   },
   "say": {
     "species": {
@@ -504,7 +527,86 @@
     "cleaning": "SLOW AND SHINY, MAN!",
     "clean_nothing": "NOTHING TO MOP!",
     "stats_noted": "NOTED IN THE BOOKS. HOO!",
-    "stats_thinking": "LET ME CRUNCH THE NUMBERS... HOO."
+    "stats_thinking": "LET ME CRUNCH THE NUMBERS... HOO.",
+    "feeding": "FEEDING TIME! BANANAS FOR EVERYONE!",
+    "yum_banana": [
+      "BANANA!",
+      "OOH OOH AAH AAH!",
+      "YUMMY!",
+      "MORE PLEASE!"
+    ],
+    "heat": [
+      "SO HOT IN HERE!",
+      "WHO TURNED UP THE FURNACE?",
+      "MY KEYBOARD IS MELTING!",
+      "I NEED ICE!"
+    ],
+    "choir": [
+      "LA LA LAAA!",
+      "HALLELUJAH!",
+      "SO PEACEFUL...",
+      "MY HALO IS SHINING!"
+    ],
+    "blockparty": [
+      "BLOCK PARTY!",
+      "TURN IT UP!",
+      "WESTSIDE!",
+      "BOUNCE, BOUNCE!"
+    ],
+    "window_devil": [
+      "WELCOME TO WORK!",
+      "DEADLINE IS TODAY. FOREVER.",
+      "NICE AND WARM, ISN'T IT?",
+      "SIGN HERE, PLEASE."
+    ],
+    "fresh_air": [
+      "I NEED SOME FRESH AIR.",
+      "BACK IN A MINUTE!",
+      "QUICK WALK!",
+      "STRETCHING MY LEGS."
+    ],
+    "back": {
+      "schnee": [
+        "BRRR, IT'S SNOWING!",
+        "LOOK, SNOW ON MY HEAD!",
+        "SNOWBALL FIGHT LATER?"
+      ],
+      "regen": [
+        "SOAKED!",
+        "IT'S POURING OUT THERE!",
+        "WHERE IS MY UMBRELLA?"
+      ],
+      "sonne": [
+        "LOVELY SUNSHINE!",
+        "WHAT A NICE DAY!",
+        "COOL SHADES, RIGHT?"
+      ],
+      "wind": [
+        "SO WINDY!",
+        "MY HAIR!",
+        "ALMOST BLEW AWAY!"
+      ],
+      "nebel": [
+        "CAN'T SEE A THING OUT THERE.",
+        "SO FOGGY!",
+        "SPOOKY FOG..."
+      ],
+      "weltall": [
+        "I FLOATED AWAY... AND CRAWLED BACK ALONG THE HULL!",
+        "NEVER AGAIN WITHOUT A ROPE!",
+        "SPACE IS COLD!"
+      ],
+      "hitze": [
+        "A BIT TOASTY OUT THERE.",
+        "MY SHOES MELTED!",
+        "LAVA EVERYWHERE!"
+      ],
+      "wolken": [
+        "WALKED ON CLOUDS!",
+        "FOUND A FEATHER!",
+        "SO FLUFFY OUT THERE!"
+      ]
+    }
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -754,7 +856,9 @@
     "st_check": "PORTFOLIO CHECK",
     "st_check_info": "Claude writes a short report: what pays off, what costs, what to pause, how to save Claude usage. Project ideas can be assessed below (or at Hilde).",
     "st_reports": "Reports and assessments",
-    "assess": "ASSESS"
+    "assess": "ASSESS",
+    "send_now": "give it to Claude right away (joins the matching session)",
+    "direct_note": "Sent directly from the Pixel Office: please act on it now. If it is only information, record it in the project (STATUS.md) so it is remembered."
   },
   "server": {
     "title": "Pixel Office: overview",
