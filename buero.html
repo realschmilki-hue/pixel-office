@@ -2318,6 +2318,38 @@ function bindeRaeume(box) {
   box.querySelector("#layoutReset").onclick = () => { if (!confirm(S.rooms.reset_confirm)) return; layout = {}; merk("tische2", "{}"); wendeLayoutAn(); zeigePanel(personal); };
 }
 
+/* ================================================================ Spendenglas: Pia nimmt Bestechung an (ab 1 Cent) */
+function glasPos(t) { return { x: t.x + t.w - 6, y: t.y - 7 }; }
+function zeichneSpendenglas(t) {
+  const { x, y } = glasPos(t), w = Math.sin(T * 2) > .97;
+  R(x, y, 5, 7, "rgba(208,235,255,.45)"); U(x, y, 5, 7, "rgba(255,255,255,.8)"); R(x - .5, y - 1, 6, 1, "#868e96");
+  R(x + .5, y + 4, 4, 2.5, "#fcc419"); P(x + 1, y + 3, "#fcc419"); P(x + 3, y + 3.5, "#fab005"); if (w) P(x + 2, y + 4, "#fff");
+  txt("$", x + 1, y + 1, "#2b8a3e", .5);
+  if (Math.random() < .004) muenze(x + 2.5, y - 2);
+}
+function zeigeBestechung() {
+  stoppeSpiel(); offenesPanel = "spende";
+  const B = S.bribe, box = document.getElementById("panelBox");
+  box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🪙 ${esc(B.title)}</h2>
+    <p>${esc(B.intro)}</p>
+    <form id="bestechung" class="nachricht"><textarea name="idee" rows="3" maxlength="600" placeholder="${esc(B.idea_ph)}" style="flex:1 1 100%;min-height:54px"></textarea>
+    <button class="px">🪙 ${esc(B.button)}</button></form>
+    <p class="leer">${esc(B.how)}</p>
+    <h3>${esc(B.price_title)}</h3><ul>${B.prices.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
+    <p class="leer">${esc(B.small_print)}</p>`;
+  document.getElementById("panel").style.display = "flex";
+  document.getElementById("zu").onclick = schliessePanel;
+  box.querySelector("#bestechung").onsubmit = async ev => {
+    ev.preventDefault();
+    const idee = ev.target.idee.value.trim();
+    if (idee) { try { await navigator.clipboard.writeText(tf(B.clip, { idea: idee })); } catch (e) {} }
+    window.open(EINST.donate, "_blank", "noopener");
+    if (designer) { designer.sag(pick(S.say.bribe), 3); for (let i = 0; i < 6; i++) setTimeout(() => muenze(designer.x + rnd(-4, 4), designer.y - 20), i * 120); }
+    ton(TON_MUENZE); schliessePanel();
+    meldung(esc(idee ? B.copied : B.thanks), designer);
+  };
+}
+
 /* ================================================================ Minispiele mit Bestenliste */
 let bestenliste = {};
 try { bestenliste = JSON.parse(lies("bestenliste", "{}")) || {}; } catch (e) { bestenliste = {}; }
@@ -2763,6 +2795,7 @@ function zeigePanel(m) {
   let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
     <div class="zeile">${S.panel.department}: <b>${esc(m === clawdi ? S.panel.claude_todos : d.name)}</b> · ${S.panel.birthday}: ${gbText(L)}${m.geburtstag ? " 🎂 " + S.panel.today : ""}</div>
     ${d.status ? `<div class="zeile">${esc(d.status)}</div>` : ""}`;
+  if (d.rolle === "design" && EINST.donate) html += `<p class="leer">🪙 ${esc(S.bribe.panel_hint)} <button class="lk" id="bestechKnopf">${esc(S.bribe.panel_button)}</button></p>`;
   if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
   else if (d.rolle === "hr") {
     html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
@@ -2825,6 +2858,7 @@ function zeigePanel(m) {
   document.getElementById("panel").style.display = "flex";
   document.getElementById("zu").onclick = schliessePanel;
   if (d.rolle === "hr") bindeRaeume(box);
+  { const bk = box.querySelector("#bestechKnopf"); if (bk) bk.onclick = () => zeigeBestechung(); }
   box.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => hake(cb, m));
   // auf ein Claude-ToDo antworten (wird ein neues Claude-ToDo beim selben Projekt) oder es kopieren
   const claudeAufgabe = k => (aktuelleDaten?.claude || []).find(a => a.key === k);
@@ -3058,6 +3092,7 @@ function treffer(e) {
   if (stil === "beisl" && Math.abs(x - stammgast.x) < 7 && y > stammgast.y - 22 && y < stammgast.y + 2) return stammgast;
   if (Math.abs(x - putz.x) < 7 && y > putz.y - 37 && y < putz.y + 2) return putz;
   if (best) return best;
+  if (EINST.donate && designer && designer.tisch) { const g = glasPos(designer.tisch); if (x >= g.x - 2 && x <= g.x + 7 && y >= g.y - 4 && y <= g.y + 9) return { hotspot: { name: S.bribe.jar_tip, f: () => zeigeBestechung() } }; }
   // Tisch, PC oder Namensschild angeklickt: gehört zum Mitarbeiter dieses Tisches, egal wo er gerade ist
   for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - (t.spezial ? 25 : 14) && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
   if (x >= 0 && x < W && y >= 0 && y < H) { const h = hotspotBei(x, y); if (h) return { hotspot: h }; }
@@ -3193,6 +3228,7 @@ function schritt(jetzt) {
   if (stil === "beisl") dinge.push({ z: 188, f: zeichneStammgast });
   dinge.push({ z: putz.y, f: () => putz.zeichne() }, { z: -1e9, f: zeichneDreck });
   spielDinge(dinge);
+  if (EINST.donate && designer && designer.tisch) { const t = designer.tisch; dinge.push({ z: t.y + 14.5, f: () => zeichneSpendenglas(t) }); }
   dinge.sort((a, b) => a.z - b.z).forEach(d => d.f());
   if (FEST.halloween) R(0, 0, W, H, "rgba(30,0,50,.22)");
   if (stil === "neon") R(0, 0, W, H, "rgba(40,0,60,.08)");

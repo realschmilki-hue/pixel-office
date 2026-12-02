@@ -44,12 +44,17 @@ EINSTELLUNGEN = HIER / "einstellungen.ini"
 SPRACHORDNER = HIER / "sprachen"
 
 
+# Spenden-Link für den "Bestich Pia"-Knopf (öffentliche Version). In der eigenen einstellungen.ini mit
+# donate_link = off abschalten.
+SPENDEN_LINK = ""
+
+
 def lies_einstellungen() -> dict[str, str]:
     """einstellungen.ini lesen. Fehlt sie, gelten neutrale Standardwerte (Mini-PC aus)."""
     e = {"name": "PIXEL OFFICE", "language": "en", "port": "8765", "desktop_file": "Pixel-Office.html",
          "windows_task_filter": "", "event_minutes": "15", "minipc_enabled": "no", "minipc_host": "", "minipc_folder": "",
          "phone_ntfy_topic": "", "phone_time": "09:00", "cleaner_main_folder": "",
-         "stats_usd_eur": "0.92", "stats_claude_plan": "", "stats_elevenlabs_key_file": "", "stats_elevenlabs_folder": ""}
+         "stats_usd_eur": "0.92", "stats_claude_plan": "", "stats_elevenlabs_key_file": "", "stats_elevenlabs_folder": "", "donate_link": SPENDEN_LINK}
     cp = configparser.ConfigParser(interpolation=None)
     try:
         cp.read(EINSTELLUNGEN, encoding="utf-8-sig")
@@ -1327,7 +1332,8 @@ class Anfrage(BaseHTTPRequestHandler):
                 ein = lies_einstellungen()
                 seite = (HIER / "buero.html").read_text(encoding="utf-8")
                 daten = {"name": ein["name"].upper(), "sprache": ein["language"] or "en", "sprachen": sprachen(),
-                         "event_minutes": ein.get("event_minutes", "15")}
+                         "event_minutes": ein.get("event_minutes", "15"),
+                         "donate": "" if ein.get("donate_link", "").lower() in ("", "off", "no", "aus") else ein["donate_link"]}
                 seite = seite.replace("/*SPRACHE*/null", json.dumps(lade_sprache(), ensure_ascii=False).replace("</", "<\\/"), 1)
                 seite = seite.replace('/*EINSTELLUNGEN*/{ name: "PIXEL OFFICE", sprache: "en", sprachen: [] }',
                                       json.dumps(daten, ensure_ascii=False).replace("</", "<\\/"), 1)

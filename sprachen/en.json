@@ -789,7 +789,13 @@
     ],
     "highscore": "NEW HIGHSCORE! BOW BEFORE ME!",
     "office_new": "NEW OFFICE: {name}! MOVE SOME DESKS IN.",
-    "desks_done": "LOOKS GREAT! TEAMWORK!"
+    "desks_done": "LOOKS GREAT! TEAMWORK!",
+    "bribe": [
+      "A BRIBE? FOR ME?!",
+      "I SEE NOTHING. I KNOW NOTHING. THANK YOU!",
+      "THIS GOES STRAIGHT INTO THE DESIGN BUDGET. AND COFFEE.",
+      "PIXEL TEARS OF JOY!"
+    ]
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -1186,5 +1192,27 @@
     "not_top": "Not in the top 10 this time. Try again!",
     "empty": "No scores yet. Be the first!",
     "boss_hit": "OUCH, THE BOSS!"
+  },
+  "bribe": {
+    "title": "BRIBE PIA",
+    "jar_tip": "Pia's bribe jar",
+    "intro": "Pixel Pia, head of design, officially accepts bribes. From 1 cent upwards. Yes, really. One cent. Write your idea for the Pixel Office below and bribe Pia. The human behind Pia reads every single idea.",
+    "idea_ph": "Your idea, e.g. \"a disco ball for the space station\" or \"Moppi needs a skateboard\"",
+    "button": "COPY IDEA & BRIBE PIA",
+    "how": "Pia copies your idea. Paste it into the message field of the bribe page that opens. You can also just bribe her without an idea, she won't complain.",
+    "price_title": "Official bribe price list",
+    "prices": [
+      "1 cent: Pia sheds a single pixel tear of joy.",
+      "50 cents: Pia hums your idea all day. Badly.",
+      "1 euro: half a coffee. Pia designs twice as fast for 4 minutes.",
+      "5 euros: Pia seriously considers naming a plant after you.",
+      "More: Moppi mops your name into the floor. It dries, but it was there."
+    ],
+    "small_print": "Small print: bribes are voluntary and buy no guarantee. Pia is incorruptible (mostly). With very small amounts, most of it goes to the payment provider. Pia finds that hilarious.",
+    "clip": "Idea for Pixel Pia: {idea}",
+    "copied": "Idea copied! Paste it into the message on the bribe page. Pia is already blushing.",
+    "thanks": "Pia is counting the coins. Thank you!",
+    "panel_hint": "Pia also takes bribes for ideas, from 1 cent.",
+    "panel_button": "BRIBE PIA"
   }
 }
