@@ -697,6 +697,66 @@ def stats_lauf(art: str, wert: str = "") -> str:
     return ""
 
 
+STEUER_MERK = STAT_ORDNER / "steuer-erinnert.json"
+# Wo man die Rechnung zu einem Abo holt (Stichwort in der Notiz der Buchung -> Seite)
+BELEG_SEITEN = {"claude": "https://claude.ai/settings/billing", "elevenlabs": "https://elevenlabs.io/app/subscription"}
+
+
+def steuer_erinnerungen(heute: date | None = None) -> int:
+    """Prof. Uhu: für jede Buchung (Abo am Abbuchungstag, einmalige Einnahme/Ausgabe) einmal die Aufgabe
+    'Beleg speichern' für das Projekt Steuer eintragen. Nur wenn statistik/steuer-sammeln.json da ist."""
+    liste = lies_steuer_liste()
+    if not liste or not liste.get("ordner"):
+        return 0
+    heute = heute or date.today()
+    try:
+        merk = set(json.loads(STEUER_MERK.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        merk = set()
+    neu = []
+    for b in statistik.lies_finanzen()["buchungen"]:
+        try:
+            start = date.fromisoformat(b["datum"])
+        except (KeyError, ValueError):
+            continue
+        ende = date.fromisoformat(b["bis"]) if b.get("bis") else None
+        faellig = []   # (Schlüssel, Tag, Text für Monat/Datum)
+        if b.get("monatlich"):
+            j, mo = start.year, start.month
+            while (j, mo) <= (heute.year, heute.month):
+                import calendar
+                tag = date(j, mo, min(start.day, calendar.monthrange(j, mo)[1]))
+                if tag <= heute and (not ende or tag <= ende) and (heute - tag).days <= 62:
+                    faellig.append((f"{b['id']}:{j}-{mo:02d}", tag, f"{j}-{mo:02d}"))
+                j, mo = (j + 1, 1) if mo == 12 else (j, mo + 1)
+        elif start <= heute and (heute - start).days <= 62:
+            faellig.append((b["id"], start, str(start)))
+        for key, tag, wann in faellig:
+            if key in merk:
+                continue
+            merk.add(key)
+            ein = b.get("art") == "einnahme"
+            unter = "Einnahmen" if ein else "Ausgaben"
+            ordner = Path(liste["ordner"]) / str(tag.year) / unter
+            ordner.mkdir(parents=True, exist_ok=True)
+            was = re.sub(r"[|\r\n]+", " ", b.get("notiz") or b.get("projekt") or "").strip()
+            text = (f'Beleg speichern: Abrechnung für Einnahme "{was}" ({wann}, {b["betrag"]:g} {b["waehrung"]}) als PDF in den Ordner {unter}' if ein
+                    else f'Beleg speichern: Rechnung "{was}" ({wann}, {b["betrag"]:g} {b["waehrung"]}) als PDF in den Ordner {unter}')
+            web = next((u for k, u in BELEG_SEITEN.items() if k in was.lower()), "")
+            neu.append(f"{heute} | Steuer | {text}" + (f" | {web}" if web else "") + f" | {ordner} | manuell")
+    if neu:
+        with SCHREIBSPERRE:
+            inhalt = AUFGABEN.read_text(encoding="utf-8-sig") if AUFGABEN.exists() else ""
+            marke = "# ---- Neu eingetragen (ToDos und Bugs) ----"
+            if marke not in inhalt:
+                marke = "# ---- New entries (todos and bugs) ----"
+            if marke not in inhalt:
+                inhalt = inhalt.rstrip("\n") + f"\n\n{marke}\n"
+            AUFGABEN.write_text(inhalt.rstrip("\n") + "\n" + "\n".join(neu) + "\n", encoding="utf-8")
+    STEUER_MERK.write_text(json.dumps(sorted(merk), indent=0), encoding="utf-8")
+    return len(neu)
+
+
 def oeffne_stats_datei(art: str, name: str) -> bool:
     if art == "steuer":   # Ordner des Jahres (mit Unterordnern) anlegen und öffnen
         liste = lies_steuer_liste()
@@ -1392,6 +1452,10 @@ class Anfrage(BaseHTTPRequestHandler):
                 return self._antwort(400, "bad number or date")
             statistik.neue_buchung(datum, daten.get("projekt", "General"), daten.get("art", "ausgabe"), betrag,
                                    daten.get("waehrung", "EUR"), daten.get("monatlich") == "1", daten.get("notiz", ""))
+            try:
+                steuer_erinnerungen()
+            except Exception:
+                (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
             return self._antwort(200, "ok")
         if self.path == "/finanz-weg" and daten.get("id"):
             return self._antwort(200 if statistik.beende_oder_loesche(daten["id"], daten.get("beenden") == "1") else 404, "ok")
@@ -1569,6 +1633,10 @@ def main() -> int:
             (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
         hole_vom_minipc()
         eleven_waechter()
+        try:
+            steuer_erinnerungen()
+        except Exception:
+            (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
         schreibe_desktop()
         sync_minipc()
     else:

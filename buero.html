@@ -2568,7 +2568,8 @@ async function ladeDaten(frisch = false, knopf = false) {
     if (!m) { m = new Mitarbeiter(p, L, tische[i]); } else { m.daten = p; if (m.L.name !== L.name) m.L = L; }
     m.tisch = tische[i]; neu.push(m);
   });
-  const cd = { name: "Claude", zustand: "laeuft", status: "", aufgaben: d.allgemein, jobs: [], claude: true };
+  const istSteuer = a => /^(steuer|tax)$/i.test(a.projekt || "");
+  const cd = { name: "Claude", zustand: "laeuft", status: "", aufgaben: d.allgemein.filter(a => !istSteuer(a)), jobs: [], claude: true };
   clawdi = alle.find(m => m.daten.claude) || new Mitarbeiter(cd, CLAWDI, tische[projekte.length]);
   clawdi.daten = cd; clawdi.tisch = tische[projekte.length]; neu.push(clawdi);
   const offenMit = muster => (d.claude || []).filter(a => muster.test(a.text));
@@ -2578,7 +2579,7 @@ async function ladeDaten(frisch = false, knopf = false) {
   const hd = { name: S.panel.hr_dept, rolle: "hr", ziel: "General", zustand: "laeuft", status: S.panel.hr_status, aufgaben: [], jobs: [], auftraege: offenMit(/^(project idea|projektidee)/i) };
   personal = alle.find(m => m.daten.rolle === "hr") || new Mitarbeiter(hd, PERSONAL, tische[projekte.length + 2]);
   personal.daten = hd; personal.tisch = tische[projekte.length + 2]; neu.push(personal);
-  const sd = { name: S.panel.stats_dept, rolle: "stats", ziel: "General", zustand: "laeuft", status: S.panel.stats_status, aufgaben: [], jobs: [] };
+  const sd = { name: S.panel.stats_dept, rolle: "stats", ziel: "General", zustand: "laeuft", status: S.panel.stats_status, aufgaben: d.allgemein.filter(istSteuer), jobs: [] };
   statistiker = alle.find(m => m.daten.rolle === "stats") || new Mitarbeiter(sd, STATISTIKER, tische[projekte.length + 3]);
   statistiker.daten = sd; statistiker.tisch = tische[projekte.length + 3]; neu.push(statistiker);
   // neue Projekte: Hilde holt den neuen Kollegen an der Tür ab
@@ -2688,6 +2689,10 @@ function zeigeStatsPanel(m) {
   const projOpt = [...(st.projekte || []), "General"].map(p => `<option>${esc(p)}</option>`).join("");
   let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
     <div class="zeile">${P.department}: <b>${esc(P.stats_dept)}</b> · ${P.birthday}: ${gbText(L)}</div><div class="zeile">${esc(P.stats_status)}</div>`;
+  const belege = m.daten.aufgaben || [];
+  if (belege.length) html += `<h3>🧾 ${P.st_tax_todo}</h3><ul>` + belege.map(a => `<li><input type="checkbox" data-k="${esc(a.key)}" ${a.fertig ? "checked" : ""}>
+    <span><span class="${a.fertig ? "fertig" : ""}">${esc(a.text)}${a.spaet ? ' <span class="spaet">' + P.overdue + '</span>' : ""}</span>
+    ${(a.links || []).length ? `<span class="lks">${a.links.map(l => l.art === "web" ? `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.name)}</a>` : `<button class="lk" data-ok="${esc(a.key)}" data-i="${l.i}">📁 ${esc(l.name)}</button>`).join("")}</span>` : ""}</span></li>`).join("") + "</ul>";
   // Geld
   html += `<h3>${P.st_money}</h3><div class="kacheln">
     <div class="kachel">${P.st_month_in}<b class="plus">${eur(g.monat_ein)}</b></div>
@@ -2787,6 +2792,8 @@ function zeigeStatsPanel(m) {
   box.querySelector("#gesamtCheck").onclick = () => lauf("check");
   box.querySelectorAll("button[data-bewerte]").forEach(b => b.onclick = () => lauf("idee", b.dataset.bewerte));
   const er = box.querySelector("#elevenRest"); if (er) er.onclick = () => { if (confirm(P.st_e_confirm)) lauf("eleven"); };
+  box.querySelectorAll("input[data-k]").forEach(cb => cb.onchange = () => hake(cb, m));
+  box.querySelectorAll("button[data-ok]").forEach(b => b.onclick = () => fetch("/oeffne", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "k=" + encodeURIComponent(b.dataset.ok) + "&i=" + b.dataset.i }).catch(() => null));
   { const sm = box.querySelector("#steuerMappe");
     if (sm) {
       try { if (sessionStorage.getItem("buero:steuer-offen") === "1") sm.open = true; } catch (e) {}

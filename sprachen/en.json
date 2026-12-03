@@ -1058,7 +1058,8 @@
     "st_tax": "Tax folder: what to collect",
     "st_tax_count": "{n} of {m} ticked for {year} (click to open)",
     "st_tax_know": "Good to know",
-    "st_tax_folder": "OPEN TAX FOLDER {year}"
+    "st_tax_folder": "OPEN TAX FOLDER {year}",
+    "st_tax_todo": "Receipts to save"
   },
   "server": {
     "title": "Pixel Office: overview",
