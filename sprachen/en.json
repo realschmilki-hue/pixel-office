@@ -795,7 +795,14 @@
       "I SEE NOTHING. I KNOW NOTHING. THANK YOU!",
       "THIS GOES STRAIGHT INTO THE DESIGN BUDGET. AND COFFEE.",
       "PIXEL TEARS OF JOY!"
-    ]
+    ],
+    "stats_tax": [
+      "RECEIPTS! I LOVE RECEIPTS.",
+      "A RECEIPT A DAY KEEPS THE TAX MAN AT BAY.",
+      "PDF IT, FILE IT, FORGET IT.",
+      "SEVEN YEARS. I KEEP EVERYTHING SEVEN YEARS. HOO."
+    ],
+    "stats_tax_done": "ALL TICKED! THE TAX OFFICE CAN COME. HOO HOO!"
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -1047,7 +1054,11 @@
     "st_reports": "Reports and assessments",
     "assess": "ASSESS",
     "send_now": "give it to Claude right away (joins the matching session)",
-    "direct_note": "Sent directly from the Pixel Office: please act on it now. If it is only information, record it in the project (STATUS.md) so it is remembered."
+    "direct_note": "Sent directly from the Pixel Office: please act on it now. If it is only information, record it in the project (STATUS.md) so it is remembered.",
+    "st_tax": "Tax folder: what to collect",
+    "st_tax_count": "{n} of {m} ticked for {year} (click to open)",
+    "st_tax_know": "Good to know",
+    "st_tax_folder": "OPEN TAX FOLDER {year}"
   },
   "server": {
     "title": "Pixel Office: overview",

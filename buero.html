@@ -2710,6 +2710,18 @@ function zeigeStatsPanel(m) {
     <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="monatlich" style="width:14px;height:14px"> ${P.st_monthly}</label>
     <input type="text" name="notiz" placeholder="${esc(P.st_note_ph)}"><button class="px">${P.add}</button></form>`;
   if ((g.letzte || []).length) html += `<p class="leer">${P.st_recent}</p><ul>` + g.letzte.map(b => `<li><span style="flex:1">${esc(b.datum)} · ${esc(b.projekt)} · <span class="${b.art === "einnahme" ? "plus" : "minus"}">${b.art === "einnahme" ? "+" : "-"}${b.betrag} ${b.waehrung}</span>${b.monatlich ? " / " + P.st_month_short : ""} ${esc(b.notiz)}</span><button class="lk" data-weg-buchung="${b.id}">${P.remove}</button></li>`).join("") + "</ul>";
+  // Steuer-Mappe (nur wenn eine persönliche Liste da ist)
+  const sl = st.steuer, jahr = new Date().getFullYear(), sKey = "buero:steuer:" + jahr;
+  let sHak = {}; try { sHak = JSON.parse(localStorage.getItem(sKey) || "{}"); } catch (e) {}
+  if (sl && sl.gruppen) {
+    const alleP = sl.gruppen.flatMap((gr, gi) => gr.punkte.map((_, pi) => gi + "-" + pi)), n = alleP.filter(k => sHak[k]).length;
+    html += `<h3>🧾 ${esc(sl.titel || P.st_tax)}</h3><details id="steuerMappe"${n < alleP.length ? "" : ""}><summary class="leer" style="cursor:pointer">${esc(tf(P.st_tax_count, { n, m: alleP.length, year: jahr }))}</summary>
+      <p class="leer">${esc(sl.intro || "")}</p>` +
+      sl.gruppen.map((gr, gi) => `<p><b>${esc(gr.name)}</b>${gr.ordner ? ` <span class="leer">(📁 ${esc(gr.ordner)})</span>` : ""}</p><ul>` + gr.punkte.map((p, pi) =>
+        `<li><label style="display:flex;gap:6px;align-items:flex-start;flex:1"><input type="checkbox" data-steuer="${gi}-${pi}" ${sHak[gi + "-" + pi] ? "checked" : ""} style="width:14px;height:14px;flex:none;margin-top:1px"><span>${esc(p)}</span></label></li>`).join("") + "</ul>").join("") +
+      ((sl.wissen || []).length ? `<div class="hinweisbox"><b>${P.st_tax_know}</b><ul>` + sl.wissen.map(w => `<li>💡 ${esc(w)}</li>`).join("") + "</ul></div>" : "") +
+      (sl.ordner ? `<span class="lks"><button class="px" id="steuerOrdner">📁 ${esc(tf(P.st_tax_folder, { year: jahr }))}</button></span>` : "") + `</details>`;
+  }
   // Claude
   const c = st.claude || {};
   html += `<h3>${esc(tf(P.st_claude, { plan: st.plan || "?" }))}</h3>`;
@@ -2775,6 +2787,19 @@ function zeigeStatsPanel(m) {
   box.querySelector("#gesamtCheck").onclick = () => lauf("check");
   box.querySelectorAll("button[data-bewerte]").forEach(b => b.onclick = () => lauf("idee", b.dataset.bewerte));
   const er = box.querySelector("#elevenRest"); if (er) er.onclick = () => { if (confirm(P.st_e_confirm)) lauf("eleven"); };
+  { const sm = box.querySelector("#steuerMappe");
+    if (sm) {
+      try { if (sessionStorage.getItem("buero:steuer-offen") === "1") sm.open = true; } catch (e) {}
+      sm.ontoggle = () => { try { sessionStorage.setItem("buero:steuer-offen", sm.open ? "1" : "0"); } catch (e) {} if (sm.open) m.sag(pick(S.say.stats_tax), 3); };
+      box.querySelectorAll("input[data-steuer]").forEach(cb => cb.onchange = () => {
+        sHak[cb.dataset.steuer] = cb.checked; if (!cb.checked) delete sHak[cb.dataset.steuer];
+        try { localStorage.setItem(sKey, JSON.stringify(sHak)); } catch (e) {}
+        const alle = box.querySelectorAll("input[data-steuer]"), n = [...alle].filter(x => x.checked).length;
+        sm.querySelector("summary").textContent = tf(P.st_tax_count, { n, m: alle.length, year: jahr });
+        if (cb.checked) { ton(TON_MUENZE); if (n === alle.length) m.sag(S.say.stats_tax_done, 3); }
+      });
+      const so = box.querySelector("#steuerOrdner"); if (so) so.onclick = () => sendeForm("/stats-datei", { art: "steuer", name: String(jahr) });
+    } }
   box.querySelectorAll("button[data-statdatei]").forEach(b => b.onclick = () => sendeForm("/stats-datei", { art: b.dataset.statart, name: b.dataset.statdatei }));
 }
 function zeigePanel(m) {

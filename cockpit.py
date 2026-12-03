@@ -637,7 +637,19 @@ def stats_daten() -> dict:
         "fakten": statistik.projekt_fakten(konten, heute_liste, kern.lies_erledigt(ERLEDIGT), haupt_erledigt(), lies_laeufe(50), heute),
         "projekte": [p for p, k in konten.items() if not archiviert(k)],
         "berichte": dateien("berichte"), "bewertungen": dateien("bewertungen"),
+        "steuer": lies_steuer_liste(),
     }
+
+
+def lies_steuer_liste() -> dict | None:
+    """Persönliche Liste, welche Belege für die Steuer gesammelt werden (statistik/steuer-sammeln.json, optional)."""
+    d = STAT_ORDNER / "steuer-sammeln.json"
+    if not d.exists():
+        return None
+    try:
+        return json.loads(d.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def stats_schnappschuss() -> str:
@@ -686,6 +698,15 @@ def stats_lauf(art: str, wert: str = "") -> str:
 
 
 def oeffne_stats_datei(art: str, name: str) -> bool:
+    if art == "steuer":   # Ordner des Jahres (mit Unterordnern) anlegen und öffnen
+        liste = lies_steuer_liste()
+        if not liste or not liste.get("ordner") or not name.isdigit():
+            return False
+        jahr = Path(liste["ordner"]) / name
+        for u in liste.get("unterordner") or [""]:
+            (jahr / u).mkdir(parents=True, exist_ok=True)
+        os.startfile(str(jahr))  # noqa: S606 (eigener Ordner aus der eigenen Liste)
+        return True
     if art not in ("berichte", "bewertungen") or "/" in name or "\\" in name:
         return False
     d = STAT_ORDNER / art / name
