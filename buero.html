@@ -731,7 +731,7 @@ function hindernisse(r) {   // lokale Rechtecke [x0, y0, x1, y1] in Fuß-Höhe
   for (const t of [...tische, ...betten]) {
     if (raumBei(t.cx, t.sitzY) !== r) continue;
     const lx = t.x - r.ox, ly = t.y - r.oy;
-    L.push(t.bett ? [lx - 1, ly - 3, lx + t.w + 1, ly + 25] : [lx - 1, ly - 3, lx + t.w + 1, ly + 15]);
+    L.push(t.bett ? [lx - 1, ly - 3, lx + t.w + 1, ly + 30] : [lx - 1, ly - 3, lx + t.w + 1, ly + 15]);
   }
   if (r.id === "haupt") L.push([302, 110, 336, 124], [293, 190, 355, 203]);
   if (r.art === "spiel") L.push([94, 62, 120, 99], [154, 62, 180, 99], [214, 62, 240, 99], [136, 148, 176, 168], [298, 94, 342, 116], [38, 174, 60, 189], [70, 180, 92, 195], [351, 168, 371, 197]);
@@ -2398,7 +2398,11 @@ function zeichneBett(b, m) {
     R(hx, hy, 7, 6, haut); R(hx, hy, 7, 2, haar); R(hx + 1, hy + 4, 2, .5, DUNKEL); R(hx + 4, hy + 4, 2, .5, DUNKEL);
     R(x + 2, y + 8, 4, 3, haut); R(x + b.w - 6, y + 8, 4, 3, haut);   // Hände auf der Decke
     if (Math.random() < .012) zzz(b.cx + 4, y - 4);
-    const nm = L.name.toUpperCase().slice(0, 8), nw = txtW(nm, .5); R(b.cx - nw / 2 - 2, y + 26, nw + 4, 5, "#fff3bf"); txt(nm, b.cx - nw / 2, y + 26.5, DUNKEL, .5);
+  }
+  if (m) {   // Namensschild am Fußende: Name und Projekt
+    const nm = m.L.name.toUpperCase().slice(0, 10), pj = m.daten.name.toUpperCase().replace(/&/g, "+").slice(0, 18), nw = txtW(nm, .5), pw = txtW(pj, .5), bw = Math.max(nw, pw) + 4;
+    R(b.cx - bw / 2, y + 26, bw, 10, "#fff3bf"); U(b.cx - bw / 2, y + 26, bw, 10, "rgba(0,0,0,.35)");
+    txt(nm, b.cx - nw / 2, y + 26.5, DUNKEL, .5); txt(pj, b.cx - pw / 2, y + 31, "#5f3dc4", .5);
   }
 }
 function zeichneExtraRaum(r) {
