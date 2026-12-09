@@ -802,7 +802,47 @@
       "PDF IT, FILE IT, FORGET IT.",
       "SEVEN YEARS. I KEEP EVERYTHING SEVEN YEARS. HOO."
     ],
-    "stats_tax_done": "ALL TICKED! THE TAX OFFICE CAN COME. HOO HOO!"
+    "stats_tax_done": "ALL TICKED! THE TAX OFFICE CAN COME. HOO HOO!",
+    "go_sleep": [
+      "GOOD NIGHT, EVERYONE!",
+      "WAKE ME WHEN IT MATTERS.",
+      "PAUSE MODE: ON. ZZZ.",
+      "FINALLY, A NAP."
+    ],
+    "wake_up": [
+      "*YAWN* I'M BACK!",
+      "WHO MOVED MY DESK?",
+      "WELL RESTED AND READY!",
+      "DID I MISS ANYTHING?"
+    ],
+    "boss_sleep": [
+      "WHY IS EVERYONE IN BED?!",
+      "IS THIS A NAP OR A STRATEGY?",
+      "WHO APPROVED PYJAMAS AS DRESS CODE?",
+      "I SMELL POTENTIAL. AND SOCKS.",
+      "SO THIS IS WHERE THE BUDGET SLEEPS.",
+      "AH, THE QUIET DEPARTMENT."
+    ],
+    "boss_sleep_wake": [
+      "PSST. ANY PROGRESS?",
+      "KNOCK KNOCK. ANYONE AWAKE?",
+      "I'M NOT ANGRY. JUST CURIOUS.",
+      "YOUR DESK MISSES YOU."
+    ],
+    "sleep_talk": [
+      "FIVE MORE MINUTES...",
+      "MMH... REVENUE...",
+      "*SNORE*",
+      "NOT NOW, BOSS... ZZZ",
+      "I'M ON PAUSE... OFFICIALLY...",
+      "WAKE ME IN Q2..."
+    ],
+    "boss_sleep_leave": [
+      "FINE. PAUSED IS PAUSED.",
+      "I'LL ALLOW IT. FOR NOW.",
+      "SWEET DREAMS. OF PROFIT.",
+      "NOBODY SAW ME HERE."
+    ]
   },
   "banner": {
     "christmas": "MERRY CHRISTMAS!",
@@ -1169,7 +1209,9 @@
     "done": "DONE",
     "bad_spot": "That spot doesn't work (too close to another desk or not on the floor). The desk went back.",
     "remove_confirm": "Remove the office \"{name}\"? Its desks go back to the main office.",
-    "reset_confirm": "Put all desks back to their normal places?"
+    "reset_confirm": "Put all desks back to their normal places?",
+    "sleep_room": "Sleeping room",
+    "sleep_sign": "PSST! PROJECTS ON PAUSE"
   },
   "games": {
     "mole": {
