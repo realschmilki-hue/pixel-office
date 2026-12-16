@@ -14,7 +14,7 @@ Made for people who run several side projects (newsletters, social media pages, 
 - **Talk to Claude through your team.** Send a bug, idea or question to a team member. It becomes a to-do for Claude in the task file. Claude can also ask *you* questions, and your answer goes back the same way.
 - **Pixel Pia (design)** takes orders for the office itself: new characters, styles, events, decorations, languages.
 - **Hilde (HR)** collects new project ideas. Choose a human, an animal or something else, and roll a random name. Nobody is hired until the project starts: then Hilde welcomes the new hire at the door. Projects you stop: let the team member go (they pack a box and leave). Nothing is deleted, and you can rehire them any time.
-- **Four office styles:** space station (UFOs, aliens at the window, zero-g alarms), loft (hot-air balloons, pigeons, blackouts), neon (flying cars, blimps, disco) and a Viennese *Beisl* pub (tram, horse carriage, a regular who has been sitting there since 1974).
+- **Nine office styles:** space station (UFOs, aliens at the window, zero-g alarms), loft (hot-air balloons, pigeons, blackouts), neon (flying cars, blimps, disco), a Viennese *Beisl* pub (tram, horse carriage, a regular who has been sitting there since 1974), zoo (aquarium, palm and flamingo), hell (furnace, lava hot tub), heaven (harp, cloud sofa), theme park (cotton candy, carousel) and Westside 90s (boombox, basketball hoop).
 - **Reply to Claude to-dos** right in the office. With [Claude Code](https://claude.com/claude-code) installed (the `claude` command), a reply starts Claude right away in the project's folder (`Folder = ...` in `konten.txt`). If the task clearly belongs to an existing, idle session, it is added there instead. Clawdi shows the progress and the result, and "Open session" opens it in a window. You can also copy a to-do to paste it into a session yourself.
 - **Everything is clickable:** the coffee machine sends someone for coffee, the TV switches channels, the window summons a visitor, the door brings the boss or the pizza, the printer prints (or jams), and each style has its own secret switch (zero-g, blackout, disco, a round on the house).
 - **Prof. Uhu (statistics)**, an owl at his own desk: money in and out per project (subscriptions count every month by themselves), key figures like followers or views, facts per project, your Claude usage from the local session logs (with saving tips) and your ElevenLabs credits (put the path of a text file with your API key into `[stats]` of `einstellungen.ini`). Shortly before the credits renew he suggests how to use what is left. With Claude Code installed he also writes a portfolio check and assesses new project ideas.
@@ -85,7 +85,7 @@ All texts live in `sprachen/<code>.json`. To add a language, copy `en.json`, tra
 ## Test URLs
 
 - Another date and time: `http://127.0.0.1:8765/?datum=2026-12-24&zeit=21`
-- A style: `?stil=beisl` (also `station`, `loft`, `neon`)
+- A style: `?stil=beisl` (also `station`, `loft`, `neon`, `zoo`, `hoelle` (hell), `himmel` (heaven), `park`, `west`)
 - Frequent events: `?events=1`
 
 ## License
