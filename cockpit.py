@@ -1544,6 +1544,15 @@ class Anfrage(BaseHTTPRequestHandler):
             setze_einstellung("office", "language", code)
             kern.SPRACHE = code if code in kern.KT else "en"
             return self._antwort(200, "ok")
+        if self.path == "/musik-app":   # DJ: Spotify-App öffnen, nur geprüfte spotify:-Adressen
+            uri = daten.get("uri", "")
+            if not re.fullmatch(r"spotify:(search:[\w%.+~-]{1,200}|(playlist|album|track|artist|show|episode):[A-Za-z0-9]{10,40})", uri):
+                return self._antwort(400, "bad address")
+            try:
+                os.startfile(uri)  # noqa: S606
+            except (OSError, AttributeError):
+                return self._antwort(404, "app not found")
+            return self._antwort(200, "ok")
         if self.path == "/oeffne" and daten.get("k"):
             ergebnis = oeffne_link(daten["k"], int(daten.get("i", "0") or 0))
             if ergebnis is None:

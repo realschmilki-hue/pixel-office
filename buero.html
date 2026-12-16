@@ -887,11 +887,11 @@ function setzeTisch(t, x, y, m) {
 }
 const tischOben = t => t.spezial ? 25 : 14;
 // Passt Tisch t an die Stelle x, y, ohne einen Tisch aus der Liste zu berühren? (rand = Mindestabstand)
-function tischPasst(t, x, y, liste, rand = 4) {
+function tischPasst(t, x, y, liste, rand = 4, randY = rand) {
   const r = raumBei(x + Math.floor(t.w / 2), y + 5); if (!r || r.art !== "buero") return false;
   const lx = x - r.ox, ly = y - r.oy;
   if (lx < 8 || lx + t.w > W - 4 || ly < 72 || ly > H - 24) return false;
-  return !liste.some(o => o !== t && x < o.x + o.w + rand && x + t.w + rand > o.x && y - tischOben(t) < o.y + 14 + rand && y + 14 + rand > o.y - tischOben(o));
+  return !liste.some(o => o !== t && x < o.x + o.w + rand && x + t.w + rand > o.x && y - tischOben(t) < o.y + 14 + randY && y + 14 + randY > o.y - tischOben(o));
 }
 function tischOk(t) { return tischPasst(t, t.x, t.y, tische); }
 // Nächster freier Platz: zuerst im Hauptbüro (nicht auf Möbeln), dann in den anderen Büros
@@ -914,13 +914,45 @@ function freierPlatz(t, x0, y0, liste) {
   }
   return null;
 }
+// Neue Tische (Projektnamen): frei hingestellt und markiert, bis man sie einmal angeklickt hat
+let neuTische = null; try { neuTische = JSON.parse(lies("tische-neu", "null")); } catch (e) {}
+function merkNeu() { merk("tische-neu", JSON.stringify(neuTische)); }
+const istNeu = m => !!m && Array.isArray(neuTische) && !m.daten.rolle && !m.daten.claude && neuTische.includes(m.daten.name);
+function neuGesehen(m) { if (istNeu(m)) { neuTische = neuTische.filter(n => n !== m.daten.name); merkNeu(); } }
+function lockererPlatz(t, liste) {   // viel Abstand zu allen anderen: erst im Hauptbüro, dann in den anderen Büros
+  for (const [haupt, w, rand, randY] of [[1, 44, 18, 8], [1, 44, 12, 6], [1, 30, 12, 6], [0, 44, 18, 10], [1, 30, 8, 5]]) {
+    const breite = Math.min(t.basis.w, w); let best = null, bd = Infinity;
+    for (const r of RAEUME) {
+      if (r.art !== "buero" || (r.id === "haupt") !== !!haupt) continue;
+      const moebel = [...hindernisse(r, false), ...(haupt ? [[250, 56, 300, 80], [290, 100, W, H]] : [])];
+      t.w = breite;
+      for (let y = 76; y <= H - 26; y += 2) for (let x = 10; x <= W - 6 - breite; x += 2) {
+        if (moebel.some(m => x < m[2] + 6 && x + breite + 6 > m[0] && y - 4 < m[3] && y + 18 > m[1])) continue;
+        const d = Math.hypot(x + r.ox - t.basis.x, y + r.oy - t.basis.y);
+        if (d < bd && tischPasst(t, x + r.ox, y + r.oy, liste, rand, randY)) { bd = d; best = { x: x + r.ox, y: y + r.oy, w: breite, raum: r }; }
+      }
+      if (best) return best;
+    }
+  }
+  t.w = t.basis.w; return null;
+}
+function zeichneNeuMarke(t) {
+  const p = (Math.sin(T * 5) + 1) / 2, h = Math.round(Math.abs(Math.sin(T * 3)) * 4), n = S.canvas.new_desk, w = txtW(n) + 6, x = Math.round(t.cx - w / 2), y = t.y - 40 - h;
+  for (const [g, a] of [[3, .9], [4.5, .25 + p * .4], [6, p * .25]]) U(t.x - g, t.y - 14 - g, t.w + 2 * g, 30 + 2 * g, `rgba(255,212,59,${a})`);
+  R(x, y, w, 9, "#e03131"); U(x, y, w, 9, "#fff"); txt(n, x + 3, y + 2, "#fff");
+  for (let i = 0; i < 3; i++) R(t.cx - 2.5 + i, y + 10 + i, 5 - 2 * i, 1, "#e03131");
+}
+function merkPlatz(m) {
+  const t = m.tisch, r = raumBei(t.cx, t.sitzY); if (!r) return;
+  layout[tischKey(m)] = { raum: r.id, x: t.x - r.ox, y: t.y - r.oy, ...(t.basis && t.w < t.basis.w ? { w: t.w } : {}) }; merk("tische3", JSON.stringify(layout));
+}
 function wendeLayoutAn() {
   if (zieh && zieh.tisch) return;   // gerade wird ein Tisch gezogen
   const leute = alle.filter(m => m.tisch && !m.tisch.bett), fertig = [];
   for (const m of leute) if (!m.tisch.basis) m.tisch.basis = { x: m.tisch.x, y: m.tisch.y, w: m.tisch.w };
   const wunsch = m => {
     const l = layout[tischKey(m)], r = l && RAEUME.find(r => r.id === l.raum);
-    return r ? { x: r.ox + l.x, y: r.oy + l.y } : null;
+    return r ? { x: r.ox + l.x, y: r.oy + l.y, w: l.w || 99 } : null;
   };
   const stelle = (m, p, w) => {
     const t = m.tisch, neu = t.x !== p.x || t.y !== p.y || t.w !== w; t.w = w;
@@ -928,23 +960,29 @@ function wendeLayoutAn() {
     fertig.push(t);
   };
   // Reihenfolge: selbst hingestellte Tische bleiben, dann die Abteilungen, dann alle anderen (also auch neue)
-  const rang = m => wunsch(m) ? 0 : m.tisch.spezial ? 1 : 2;
+  const rang = m => wunsch(m) ? 0 : m.tisch.spezial ? 1 : istNeu(m) ? 3 : 2;
   for (const m of [...leute].sort((a, b) => rang(a) - rang(b))) {
     const t = m.tisch, g = wunsch(m), p = g || t.basis; let ziel = null, breite = t.basis.w;
-    for (const w of new Set([t.basis.w, Math.min(t.basis.w, 30), Math.min(t.basis.w, 24)])) {
+    if (!g && istNeu(m)) {   // Platz gleich merken, damit der Tisch später nicht mehr wandert
+      const l = lockererPlatz(t, fertig);
+      if (l) { stelle(m, l, l.w); merkPlatz(m); continue; }
+    }
+    const bw = Math.min(t.basis.w, g ? g.w : 99);   // schmal hingestellte Tische bleiben schmal
+    for (const w of new Set([bw, Math.min(bw, 30), Math.min(bw, 24)])) {
       t.w = w; breite = w;
       if (tischPasst(t, p.x, p.y, fertig, g ? 0 : 4)) ziel = p;
-      else if (!g || w === t.basis.w) ziel = freierPlatz(t, p.x, p.y, fertig);
+      else if (!g || w === bw) ziel = freierPlatz(t, p.x, p.y, fertig);
       if (ziel || t.spezial) break;
     }
     stelle(m, ziel || t.basis, ziel ? breite : t.basis.w);
+    if (!g && istNeu(m) && ziel) merkPlatz(m);
   }
 }
 function legeTischAb(t, alt) {
-  const m = alle.find(m => m.tisch === t);
+  const m = alle.find(m => m.tisch === t); neuGesehen(m);
   if (!tischOk(t)) { setzeTisch(t, alt.x, alt.y, m); meldung(S.rooms.bad_spot, null); return; }
   const r = raumBei(t.cx, t.sitzY);
-  if (m && r) { layout[tischKey(m)] = { raum: r.id, x: t.x - r.ox, y: t.y - r.oy }; merk("tische3", JSON.stringify(layout)); if (!m.imSitz || m.weg.length) m.heim(); }
+  if (m && r) { merkPlatz(m); if (!m.imSitz || m.weg.length) m.heim(); }
 }
 // Ausricht-Schloss: beim Ziehen rasten Tische auf der Linie der anderen Tische ein
 let schloss = lies("schloss", "an") !== "aus", linien = null;
@@ -2590,11 +2628,13 @@ const DIENSTE = {   // Suche nach der Musikrichtung, ohne Konto oder Schlüssel
   bandcamp: ["BANDCAMP", "#1c7293", q => `https://bandcamp.com/search?q=${q}`],
   tunein: ["RADIO (TUNEIN)", "#0b7285", q => `https://tunein.com/search/?query=${q}`],
 };
+// spotify:-Adresse für die App: aus einer Suche oder aus einem eigenen Spotify-Link
+const spotifyApp = u => { const m = /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]{10,40})/.exec(u), q = /^https:\/\/open\.spotify\.com\/search\/([^/?#]+)/.exec(u); return m ? `spotify:${m[1]}:${m[2]}` : q ? `spotify:search:${q[1]}` : null; };
 const nurWeb = u => { try { const a = new URL(/^[a-z][\w+.-]*:/i.test(u) ? u : "https://" + u); return /^https?:$/.test(a.protocol) && a.hostname.includes(".") ? a.href : null; } catch (x) { return null; } };
 const dj = (() => {
   let g = null; try { g = JSON.parse(lies("dj", "null")); } catch (x) {}
   g = g && typeof g === "object" ? g : {};
-  return { wer: DJS.some(d => d.id === g.wer) ? g.wer : "house", an: !!g.an,
+  return { wer: DJS.some(d => d.id === g.wer) ? g.wer : "house", an: !!g.an, app: g.app !== false,
     dienste: Array.isArray(g.dienste) ? g.dienste.filter(k => DIENSTE[k]) : ["spotify", "youtube", "apple"],
     links: (Array.isArray(g.links) ? g.links : []).filter(l => l && nurWeb(l.u)).map(l => ({ n: String(l.n || ""), u: nurWeb(l.u), dj: String(l.dj || "") })) };
 })();
@@ -2680,14 +2720,23 @@ function djBild(ziel, d) {   // Porträt: kurz auf die große Fläche malen und 
   ziel.width = ziel.height = 144; const z = ziel.getContext("2d"); z.imageSmoothingEnabled = false; z.drawImage(cv, 0, 0, g * K, g * K, 0, 0, 144, 144); ctx.restore();
 }
 let djTab = null;
-function spieleMusik(url) {
+async function spieleMusik(url) {
   const u = nurWeb(url); if (!u) return;
+  const app = dj.app && spotifyApp(u);
+  if (app) {   // der Server startet die App, ohne Nachfrage vom Browser
+    const r = await fetch("/musik-app", { method: "POST", body: new URLSearchParams({ uri: app }) }).catch(() => null);
+    if (r && r.ok) { starteShow(); return; }
+    meldung(esc(S.dj.no_app), null);
+  }
   // denselben Tab wiederverwenden, damit nicht zwei Lieder gleichzeitig laufen (geht nicht bei jedem Dienst)
   if (djTab && !djTab.closed) { try { djTab.location.href = u; djTab.focus(); } catch (x) { djTab = null; } } else djTab = null;
   if (!djTab) { djTab = window.open(u, "_blank"); if (!djTab) { meldung(esc(S.dj.blocked), null); return; } try { djTab.opener = null; } catch (x) {} }
+  starteShow();
+}
+function starteShow() {   // geht auch ohne Musik vom Dienst
   const war = dj.an; dj.an = true; merkDJ(); djFigur.sag(pick(S.dj.lines[dj.wer]), 3); djFigur.naechster = T + rnd(14, 25);
   if (!war) alle.filter(m => m.frei && m.kannPause && m !== clawdi).slice(0, 3).forEach(m => m.tanzen());
-  zeigeDJ();
+  if (offenesPanel === "dj") zeigeDJ();
 }
 function zeigeDJ() {
   stoppeSpiel(); offenesPanel = "dj";
@@ -2695,15 +2744,16 @@ function zeigeDJ() {
   const eigene = dj.links.filter(l => !l.dj || l.dj === d.id);
   box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🎧 ${esc(d.name)}<small>${esc(X.genres[d.id])}</small></h2>
     <p class="hinweisbox">"${esc(X.lines[d.id][0])}"</p>
-    <div class="spielen">${dj.dienste.map(k => `<button class="px" data-dienst="${k}" style="background:${DIENSTE[k][1]}">▶ ${esc(DIENSTE[k][0])}</button>`).join("")}
+    <div class="spielen">${dj.dienste.map(k => `<button class="px" data-dienst="${k}" style="background:${DIENSTE[k][1]}">▶ ${esc(DIENSTE[k][0] + (k === "spotify" && dj.app ? " APP" : ""))}</button>`).join("")}
       ${eigene.map(l => `<button class="px" data-eigen="${dj.links.indexOf(l)}" title="${esc(l.u)}">★ ${esc(l.n)}</button>`).join("")}
-      ${dj.an ? `<button class="px" id="djAus">■ ${esc(X.stop)}</button>` : ""}</div>
+    </div><div class="spielen">${dj.an ? `<button class="px" id="djAus">■ ${esc(X.stop)}</button>` : `<button class="px" id="djStart" style="background:#2b8a3e">🪩 ${esc(X.start)}</button>`}</div>
     <p class="leer">${esc(dj.dienste.length || eigene.length ? dj.an ? X.playing : X.how : X.none)}</p>
     <h3>${esc(X.pick)}</h3><div class="djs">${DJS.map(x => `<button class="dj${x === d ? " an" : ""}" data-dj="${x.id}"><canvas></canvas><b>${esc(x.name)}</b>${esc(X.genres[x.id])}</button>`).join("")}</div>
     <h3>★ ${esc(X.own)}</h3>${dj.links.length ? "<ul>" + dj.links.map((l, i) => `<li><span style="flex:1;overflow-wrap:anywhere"><b>${esc(l.n)}</b> <span class="leer">${esc(l.dj ? DJS.find(x => x.id === l.dj)?.name || "" : X.all_djs)}</span></span><button class="lk" data-weg="${i}">✖ ${esc(X.remove)}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(X.own_help)}</p>`}
     <form id="djLink"><input type="text" name="u" required maxlength="500" placeholder="${esc(X.url_ph)}"><input type="text" name="n" maxlength="24" placeholder="${esc(X.name_ph)}" style="flex:0 1 130px;min-width:110px">
       <select name="dj"><option value="">${esc(X.all_djs)}</option>${DJS.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><button class="px">+ ${esc(X.add)}</button></form>
-    <h3>${esc(X.services)}</h3><div class="haken">${Object.entries(DIENSTE).map(([k, v]) => `<label><input type="checkbox" data-an="${k}"${dj.dienste.includes(k) ? " checked" : ""}>${esc(v[0])}</label>`).join("")}</div>`;
+    <h3>${esc(X.services)}</h3><div class="haken">${Object.entries(DIENSTE).map(([k, v]) => `<label><input type="checkbox" data-an="${k}"${dj.dienste.includes(k) ? " checked" : ""}>${esc(v[0])}</label>`).join("")}</div>
+    <div class="haken" style="margin-top:10px"><label><input type="checkbox" id="djApp"${dj.app ? " checked" : ""}>${esc(X.app)}</label></div>`;
   document.getElementById("panel").style.display = "flex"; box.scrollTop = oben;
   document.getElementById("zu").onclick = schliessePanel;
   box.querySelectorAll("[data-dj]").forEach((b, i) => {
@@ -2714,6 +2764,8 @@ function zeigeDJ() {
   box.querySelectorAll("[data-eigen]").forEach(b => b.onclick = () => spieleMusik(dj.links[+b.dataset.eigen].u));
   box.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => { dj.links.splice(+b.dataset.weg, 1); merkDJ(); zeigeDJ(); });
   box.querySelectorAll("[data-an]").forEach(b => b.onchange = () => { dj.dienste = Object.keys(DIENSTE).filter(k => k === b.dataset.an ? b.checked : dj.dienste.includes(k)); merkDJ(); zeigeDJ(); });
+  box.querySelector("#djApp").onchange = ev => { dj.app = ev.target.checked; merkDJ(); zeigeDJ(); };
+  const start = box.querySelector("#djStart"); if (start) start.onclick = () => { ton(TON_JUBEL); starteShow(); };
   const aus = box.querySelector("#djAus"); if (aus) aus.onclick = () => { dj.an = false; merkDJ(); if (djTab && !djTab.closed) { try { djTab.close(); } catch (x) {} } djTab = null; meldung(esc(X.stopped), null); zeigeDJ(); };
   box.querySelector("#djLink").onsubmit = ev => {
     ev.preventDefault(); const f = ev.target, u = nurWeb(f.u.value.trim()); if (!u) { f.u.select(); meldung(esc(X.bad_link), null); return; }
@@ -2961,6 +3013,11 @@ async function ladeDaten(frisch = false, knopf = false) {
   // neue Projekte: Hilde holt den neuen Kollegen an der Tür ab
   let bekannt = null; try { bekannt = JSON.parse(lies("bekannt", "null")); } catch (e) {}
   if (Array.isArray(bekannt)) for (const m of neu) if (!m.daten.rolle && !m.daten.claude && !bekannt.includes(m.daten.name) && !alle.includes(m)) einstellen(m);
+  const wachNamen = wach.map(p => p.name), dazu = Array.isArray(bekannt) ? wachNamen.filter(n => !bekannt.includes(n)) : [];
+  if (!Array.isArray(neuTische)) {   // erster Start mit dieser Funktion: wer fast alles selbst hingestellt hat, dem zeigen wir die übrigen als neu
+    const offen = wachNamen.filter(n => !layout[n]); neuTische = offen.length <= 3 && offen.length < wachNamen.length / 2 ? offen : [];
+  }
+  neuTische = [...new Set([...neuTische, ...dazu])].filter(n => wachNamen.includes(n)); merkNeu();
   merk("bekannt", JSON.stringify(projekte.map(p => p.name)));
   // wer schon da war: vom alten Platz aus zum neuen gehen (z.B. ins Schlafbüro oder aufgeweckt zurück an einen Tisch)
   for (const m of neu) {
@@ -3198,7 +3255,7 @@ function zeigeStatsPanel(m) {
 function zeigePanel(m) {
   if (m === putz) return zeigePutzPanel();
   if (m && m.daten && m.daten.rolle === "stats") return zeigeStatsPanel(m);
-  offenesPanel = m;
+  offenesPanel = m; neuGesehen(m);
   const d = m.daten, L = m.L;
   const knoepfe = a => (a.links || []).map(l => l.art === "web"
     ? `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.name)}</a>`
@@ -3655,6 +3712,7 @@ function schritt(jetzt) {
   if (FEST.halloween) R(0, 0, W, H, "rgba(30,0,50,.22)");
   if (stil === "neon") R(0, 0, W, H, "rgba(40,0,60,.08)");
   zeichneSpezialLicht();
+  for (const m of alle) if (istNeu(m) && m.tisch && !m.tisch.bett) zeichneNeuMarke(m.tisch);
   zeichnePartikel(dt);
   for (const m of [...alle, ...besucher]) m.zeichneBlase();
   if (stil === "beisl") stammgast.zeichneBlase();

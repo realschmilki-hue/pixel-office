@@ -159,7 +159,8 @@
     "scream": "AAAH!",
     "cough": "*COUGH*",
     "tilt": "TILT!",
-    "goal": "GOAL!"
+    "goal": "GOAL!",
+    "new_desk": "NEW"
   },
   "people": {
     "boss": "Director Walrus",
@@ -1283,11 +1284,11 @@
     "add": "ADD",
     "remove": "REMOVE",
     "all_djs": "All DJs",
-    "how": "Click a service: the matching music opens in its own tab. Pick a playlist there and press play.",
-    "playing": "Show is running, the dance floor is open. The music plays in its own tab.",
+    "how": "Click a service: the matching music opens there, then pick a playlist and press play. Or just start the show without music.",
+    "playing": "Show is running, the dance floor is open. The music plays in the app or in its own tab.",
     "none": "Tick a service below or add your own link.",
     "stop": "STOP THE SHOW",
-    "stopped": "Show is over. If the music is still playing, close its tab.",
+    "stopped": "Show is over. If the music is still playing, stop it in the app or close its tab.",
     "blocked": "Your browser blocked the new tab. Allow pop-ups for the Pixel Office and try again.",
     "bad_link": "That is not a web link. It should start with https://",
     "idle": [
@@ -1407,6 +1408,9 @@
         "Bass is my first language.",
         "Zzzub zzzub ZZZUB!"
       ]
-    }
+    },
+    "start": "START THE SHOW",
+    "app": "Open Spotify in the app, not on the website",
+    "no_app": "The Spotify app did not answer. Opening the website instead."
   }
 }
