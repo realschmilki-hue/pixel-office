@@ -1270,5 +1270,143 @@
     "copy_failed": "Copying did not work. Your idea is marked: press Ctrl+C to copy it.",
     "panel_hint": "Want to donate? Pia has an opinion on that.",
     "panel_button": "DONATE"
+  },
+  "dj": {
+    "button_tip": "The DJ: pick a style, open the music",
+    "booth_tip": "DJ booth: {name}",
+    "pick": "Who is on tonight?",
+    "services": "Services (tick what you use)",
+    "own": "Your own links",
+    "own_help": "Your playlists, mixes, radio streams: paste any link, for one DJ or for all.",
+    "url_ph": "https://...",
+    "name_ph": "Name",
+    "add": "ADD",
+    "remove": "REMOVE",
+    "all_djs": "All DJs",
+    "how": "Click a service: the matching music opens in its own tab. Pick a playlist there and press play.",
+    "playing": "Show is running, the dance floor is open. The music plays in its own tab.",
+    "none": "Tick a service below or add your own link.",
+    "stop": "STOP THE SHOW",
+    "stopped": "Show is over. If the music is still playing, close its tab.",
+    "blocked": "Your browser blocked the new tab. Allow pop-ups for the Pixel Office and try again.",
+    "bad_link": "That is not a web link. It should start with https://",
+    "idle": [
+      "Requests? Click me!",
+      "Pick a DJ, I press play.",
+      "Soundcheck. One two.",
+      "So quiet in here..."
+    ],
+    "go_dance": [
+      "That's my song!",
+      "Dance break!",
+      "The bass is calling"
+    ],
+    "dancing": [
+      "Woohoo!",
+      "Louder!",
+      "I have no idea how to dance",
+      "One more song!",
+      "My knees..."
+    ],
+    "genres": {
+      "house": "Progressive house",
+      "metal": "Metal",
+      "reggae": "Reggae",
+      "hiphop": "Hip-hop",
+      "techno": "Techno",
+      "disco": "Disco and funk",
+      "rock": "Classic rock",
+      "synthwave": "Synthwave, 80s",
+      "lofi": "Lo-fi, chill",
+      "jazz": "Jazz",
+      "classical": "Classical",
+      "latin": "Latin",
+      "country": "Country",
+      "schlager": "Schlager, party",
+      "pop": "Pop",
+      "dnb": "Drum and bass"
+    },
+    "lines": {
+      "house": [
+        "Wait for the drop. Waaait...",
+        "This set is well aged.",
+        "My helmet is 45% fat."
+      ],
+      "metal": [
+        "LOUDER THAN YOUR DEADLINE!",
+        "My neck hurts. Perfect.",
+        "This one is a ballad. Only 180 bpm."
+      ],
+      "reggae": [
+        "Easy now. One task at a time.",
+        "No stress, just bass.",
+        "Every little bug gonna be fixed."
+      ],
+      "hiphop": [
+        "Yo, check the to-do, one two!",
+        "Crumbs on the decks, beats on the desks.",
+        "Drop the mic. Not the server."
+      ],
+      "techno": [
+        "...",
+        "Four on the floor. Nothing more.",
+        "Daylight? Never heard of it."
+      ],
+      "disco": [
+        "Glitter is a lifestyle, darling!",
+        "Everybody on the floor!",
+        "My hair has its own groove."
+      ],
+      "rock": [
+        "One for the money, two for the show!",
+        "Who touched my hair?",
+        "Turn it up to eleven."
+      ],
+      "synthwave": [
+        "Welcome back to 1986.",
+        "The sunset is a grid now.",
+        "More chrome!"
+      ],
+      "lofi": [
+        "Purr... beats to fix bugs to.",
+        "Rain sounds? Rain sounds.",
+        "Nap set starts now."
+      ],
+      "jazz": [
+        "Ribbit. I mean: bonsoir.",
+        "It is not wrong, it is jazz.",
+        "Solo! Everybody croak!"
+      ],
+      "classical": [
+        "Too many notes? Never!",
+        "Phones off. Allegro, please.",
+        "I was number one in 1786."
+      ],
+      "latin": [
+        "Hips first, emails later!",
+        "Fuego!",
+        "Who sits, loses."
+      ],
+      "country": [
+        "Howdy! Woof, I mean yeehaw.",
+        "My truck left me. Great song.",
+        "Three chords and a bone."
+      ],
+      "schlager": [
+        "Hands up, all together now!",
+        "One more and then we go home. Lie.",
+        "Servus! Clap on one and three!"
+      ],
+      "pop": [
+        "You know the chorus. Sing!",
+        "Number one all week!",
+        "Key change incoming!"
+      ],
+      "dnb": [
+        "174 bpm is a slow day on my planet.",
+        "Bass is my first language.",
+        "Zzzub zzzub ZZZUB!"
+      ]
+    }
   }
 }

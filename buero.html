@@ -71,6 +71,12 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #panel form select{font:inherit;font-size:9px;border:2px solid var(--rand);background:#fff;padding:4px}
 #panel form .px{font-size:8px;padding:5px 7px}
 #einrichtLeiste{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:7;display:none;gap:10px;align-items:center;background:#1b1a22;color:#fff;border:2px solid #ffd43b;padding:8px 12px;font-size:9px;line-height:1.5;width:max-content;max-width:min(680px,94vw)}
+#panel .djs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:8px 0}
+#panel .dj{font:inherit;font-size:7px;line-height:1.5;color:var(--tinte);background:#fff;border:2px solid var(--rand);padding:4px;cursor:pointer;text-align:center}
+#panel .dj:hover{background:#fff3bf}#panel .dj.an{background:#1b1a22;color:#ffd43b}
+#panel .dj canvas{width:72px;height:72px;margin:0 auto 2px}#panel .dj b{display:block;font-size:8px}
+#panel .spielen{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#panel .spielen .px{font-size:9px;padding:9px 10px}
+#panel .haken{display:flex;flex-wrap:wrap;gap:8px 14px}#panel .haken label{display:flex;gap:5px;align-items:center;cursor:pointer}
 #spielListe ol{margin:4px 0 0 18px;padding:0}#spielListe li{display:list-item;padding:2px 0}
 #panel select.px{background:#1b1a22;color:#fff;border:2px solid #fff;font-size:8px;padding:4px;max-width:100%}
 </style>
@@ -84,6 +90,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
   <select class="px" id="raumWahl"></select>
   <button class="px" id="zoomRaus">-</button><button class="px" id="zoomRein">+</button>
   <select class="px" id="sprachWahl"></select>
+  <button class="px" id="djKnopf"></button>
   <button class="px" id="tonKnopf"></button>
   <button class="px" id="einstKnopf"></button>
   <button class="px" id="neustartKnopf"></button>
@@ -734,7 +741,7 @@ function hindernisse(r, mitTischen = true) {   // lokale Rechtecke [x0, y0, x1, 
     L.push(t.bett ? [lx - 1, ly - 3, lx + t.w + 1, ly + 30] : [lx - 1, ly - 3, lx + t.w + 1, ly + 15]);
   }
   if (r.id === "haupt") L.push([302, 110, 336, 124], [293, 190, 355, 203]);
-  if (r.art === "spiel") L.push([94, 62, 120, 99], [154, 62, 180, 99], [214, 62, 240, 99], [136, 148, 176, 168], [298, 94, 342, 116], [38, 174, 60, 189], [70, 180, 92, 195], [351, 168, 371, 197]);
+  if (r.art === "spiel") L.push([94, 62, 120, 99], [154, 62, 180, 99], [214, 62, 240, 99], [136, 148, 176, 168], [298, 94, 342, 116], [232, 134, 306, 160], [38, 174, 60, 189], [70, 180, 92, 195], [351, 168, 371, 197]);
   if (r.extra) L.push([296, 176, 314, 200], [346, 176, 364, 200]);
   return L;
 }
@@ -1081,7 +1088,7 @@ class Mitarbeiter extends Figur {
     if (pizza && r < .9) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 12), pizza.schnitzel ? S.say.yum_schnitzel : S.say.yum_pizza); }
     if (kuchen && r < .35) { const o = freierOrt(ORTE.tisch, this); if (o) return this.aktiv("eat", o, rnd(6, 10), S.say.cake); }
     if (Math.random() < .04 && !this.daten.rolle && this !== clawdi) return this.frischeLuft();
-    if (Math.random() < .14 && this !== clawdi) return this.spielen();
+    if (Math.random() < (dj.an ? .3 : .14) && this !== clawdi) return this.spielen();
     if (r < .4) { const o = freierOrt(ORTE.kaffee, this); if (o) return this.aktiv("drink", o, rnd(4, 8), pick(stil === "beisl" ? KAFFEE_BEISL : KAFFEE)); }
     if (r < .7) { const partner = alle.find(m => m !== this && m.frei && m.kannPause && !m.istChef); if (partner) return starteChat(this, partner); }
     { const o = freierOrt(ORTE.sofa, this); if (o) return this.aktiv("play", o, rnd(12, 24), pick(ZOCKEN)); }
@@ -1096,9 +1103,15 @@ class Mitarbeiter extends Figur {
   }
   spielen() {   // ab ins Spielzimmer, an einen Automaten oder zum Tischfußball
     gibFrei(this); this.verlasseChat();
+    if (dj.an && Math.random() < .7 && this.tanzen()) return;
     const o = freierOrt(SPIELORTE, this); if (!o) { this.naechstePause = T + 20; return; }
     this.tun = { art: "hin" }; this.sag(pick(S.say.arcade_go), 2);
     this.geheZu(o, () => { this.tun = { art: "arcade", bis: T + rnd(18, 32), spiel: o.spiel }; this.sag(pick(S.say.arcade), 2.5); }, 26);
+  }
+  tanzen() {   // auf die Tanzfläche vor dem DJ-Pult
+    const o = freierOrt(TANZORTE, this); if (!o) return false;
+    this.tun = { art: "hin" }; this.sag(pick(S.dj.go_dance), 2);
+    this.geheZu(o, () => { this.tun = { art: "tanz", bis: T + rnd(20, 40) }; }, 28); return true;
   }
   spielEnde(spiel) {
     if (!SPIELE.includes(spiel)) return;
@@ -1153,6 +1166,7 @@ class Mitarbeiter extends Figur {
       this.heim(); return;
     }
     if (tun && tun.art === "arcade" && Math.random() < dt / 8) this.sag(pick(S.say.arcade), 2);
+    if (tun && tun.art === "tanz") { if (!dj.an) { this.heim(); return; } if (Math.random() < dt / 9) this.sag(pick(S.dj.dancing), 2); }
     if (tun && ["drink", "eat", "play"].includes(tun.art) && chefDa) { this.sag(S.say.boss_here, 2); this.heim(55); return; }
     if (tun && tun.art === "play" && Math.random() < dt / 6) this.sag(pick(ZOCKEN), 2);
     if (tun) return;
@@ -1187,6 +1201,7 @@ class Mitarbeiter extends Figur {
     if (t === "jubel" || t === "party") return "cheer";
     if (t === "drink" || t === "eat" || t === "play" || t === "kick") return t;
     if (t === "arcade") return "play";
+    if (t === "tanz") return ["cheer", "wave", "kick", "cheer"][Math.floor(T * .8 + this.phase) % 4];
     if (t === "chat" || t === "drucker" || t === "bote") return "stand";
     if (!this.imSitz) return "stand";
     if ((T < spezial.discoBis || T < (spezial.jubelBis || 0)) && this.daten.zustand !== "ruht") return "cheer";
@@ -2405,6 +2420,7 @@ function zeichneAutomat(x, art) {   // Spielautomat, x = linke Kante in Weltkoor
   R(x - 1, y + 34, 24, 1, "rgba(0,0,0,.35)");
 }
 function spielDinge(dinge) {
+  dinge.push({ z: 1e-3, f: zeichneTanzflaeche }, { z: 159, f: zeichneDJPult });
   const ox = SPIEL_OX;
   dinge.push({ z: 98, f: () => zeichneAutomat(ox + 96, "mole") }, { z: 98, f: () => zeichneAutomat(ox + 156, "jump") }, { z: 98, f: () => zeichneAutomat(ox + 216, "pinball") });
   dinge.push({ z: 160, f: () => {   // Tischfußball
@@ -2423,6 +2439,7 @@ function spielHotspots() {
     { x: ox + 155, y: 56, w: 24, h: 44, name: S.games.jump.name, f: () => zeigeSpiel("jump") },
     { x: ox + 215, y: 56, w: 24, h: 44, name: S.games.pinball.name, f: () => { ton([[1568, .05], [1175, .05], [1568, .08]]); wort(S.canvas.tilt, ox + 227, 56, "#ffd43b"); } },
     { x: ox + 250, y: 6, w: 124, h: 46, name: S.games.board, f: () => zeigeBestenliste() },
+    { x: ox + 232, y: 118, w: 74, h: 42, name: tf(S.dj.booth_tip, { name: djJetzt().name }), f: () => zeigeDJ() },
     { x: ox + 136, y: 146, w: 40, h: 22, name: h.kicker, f: () => { wort(S.canvas.goal, ox + 156, 146, "#69db7c"); ton(TON_JUBEL); } },
   ];
 }
@@ -2539,6 +2556,168 @@ function zeigeSpende() {
     if (link) window.open(link, "_blank", "noopener");
     if (designer) designer.sag(pick(S.say.donate_idea), 3);
     ton(TON_MUENZE); schliessePanel(); meldung(esc(link ? B.copied_link : B.copied), designer);
+  };
+}
+
+/* ================================================================ DJ-Pult im Spielzimmer
+   16 DJs für 16 Musikrichtungen. Abgespielt wird nicht hier, sondern beim gewählten Dienst in einem eigenen Tab. */
+const DJS = [   // q: Suchwort beim Dienst, L: Figur, licht: Farben der Tanzfläche
+  { id: "house", name: "DJ CHEDDAR", q: "progressive house", L: { haut: "#f1c7a0", haar: "#1b1a22", shirt: "#212529" }, licht: ["#ffd43b", "#ff922b", "#f8f9fa"], bpm: 128 },
+  { id: "metal", name: "RAGNAR RIFF", q: "heavy metal", L: { haut: "#eebb99", haar: "#3b2416", frisur: "lang", bart: 1, shirt: "#111114" }, licht: ["#e03131", "#495057", "#f8f9fa"], bpm: 160 },
+  { id: "reggae", name: "MILO IRIE", q: "roots reggae", L: { haut: "#7a4a2a", haar: "#24150c", bart: 1, shirt: "#2f9e44" }, licht: ["#e03131", "#fcc419", "#2f9e44"], bpm: 76 },
+  { id: "hiphop", name: "MC CRUMB", q: "hip hop classics", L: { haut: "#8d5a36", haar: "#1b1a22", frisur: "kappe", kappe: "#1971c2", shirt: "#e8590c" }, licht: ["#1971c2", "#e8590c", "#ffd43b"], bpm: 92 },
+  { id: "techno", name: "KLAUS BUNKER", q: "techno", L: { haut: "#eebb99", haar: "#111", frisur: "glatze", shirt: "#1b1a22" }, licht: ["#f8f9fa", "#868e96", "#212529"], bpm: 138 },
+  { id: "disco", name: "DOLORES GLITZ", q: "disco funk", L: { haut: "#a9714b", haar: "#3b1f10", shirt: "#f783ac" }, licht: ["#ff5ec7", "#5ef1ff", "#ffe066"], bpm: 118 },
+  { id: "rock", name: "JOHNNY QUIFF", q: "classic rock", L: { haut: "#f1c7a0", haar: "#1b1a22", frisur: "kurz", shirt: "#343a40" }, licht: ["#e03131", "#f8f9fa", "#1c7ed6"], bpm: 124 },
+  { id: "synthwave", name: "NEON NINA", q: "synthwave", L: { haut: "#f1c7a0", haar: "#da77f2", frisur: "lang", shirt: "#22b8cf" }, licht: ["#f06595", "#7950f2", "#22b8cf"], bpm: 104 },
+  { id: "lofi", name: "MOCHI", q: "lofi beats", L: { art: "katze", fell: "#d8c3a5", shirt: "#8ba888" }, licht: ["#b197fc", "#8ba888", "#ffd8a8"], bpm: 72 },
+  { id: "jazz", name: "MONSIEUR QUAK", q: "jazz classics", L: { art: "frosch", haut: "#5bbf4a", shirt: "#2b2d42" }, licht: ["#1864ab", "#e8b04a", "#5c3a1e"], bpm: 88 },
+  { id: "classical", name: "MAESTRO WOLFERL", q: "classical music", L: { haut: "#f1c7a0", haar: "#f1f3f5", frisur: "kurz", shirt: "#c92a2a" }, licht: ["#ffd43b", "#f8f9fa", "#c92a2a"], bpm: 66 },
+  { id: "latin", name: "LOLA FUEGO", q: "latin hits salsa reggaeton", L: { haut: "#c98a5b", haar: "#2b1410", frisur: "lang", shirt: "#e03131" }, licht: ["#ff922b", "#e64980", "#82c91e"], bpm: 100 },
+  { id: "country", name: "DUSTY BUCK", q: "country", L: { art: "hund", fell: "#c08a55", ohr: "#7a4f2a", shirt: "#1864ab" }, licht: ["#e8a25c", "#c92a2a", "#1864ab"], bpm: 110 },
+  { id: "schlager", name: "SEPP ALPENBEAT", q: "schlager party", L: { haut: "#f1c7a0", haar: "#a0522d", bart: 1, shirt: "#f8f9fa" }, licht: ["#e03131", "#f8f9fa", "#2f9e44"], bpm: 130 },
+  { id: "pop", name: "POPPY STAR", q: "pop hits", L: { haut: "#f8d5b8", haar: "#ff8fd8", frisur: "lang", shirt: "#fcc419" }, licht: ["#ff8fd8", "#fcc419", "#74c0fc"], bpm: 120 },
+  { id: "dnb", name: "ZZZUB", q: "drum and bass", L: { art: "alien", haut: "#7fd36b", shirt: "#5f3dc4" }, licht: ["#69db7c", "#5f3dc4", "#22b8cf"], bpm: 174 },
+];
+const DIENSTE = {   // Suche nach der Musikrichtung, ohne Konto oder Schlüssel
+  spotify: ["SPOTIFY", "#1db954", q => `https://open.spotify.com/search/${q}/playlists`],
+  youtube: ["YOUTUBE", "#e03131", q => `https://www.youtube.com/results?search_query=${q}+mix`],
+  apple: ["APPLE MUSIC", "#e64980", q => `https://music.apple.com/search?term=${q}`],
+  ytmusic: ["YT MUSIC", "#c92a2a", q => `https://music.youtube.com/search?q=${q}`],
+  amazon: ["AMAZON MUSIC", "#1098ad", q => `https://music.amazon.com/search/${q}`],
+  deezer: ["DEEZER", "#7048e8", q => `https://www.deezer.com/search/${q}/playlist`],
+  soundcloud: ["SOUNDCLOUD", "#e8590c", q => `https://soundcloud.com/search/sets?q=${q}`],
+  bandcamp: ["BANDCAMP", "#1c7293", q => `https://bandcamp.com/search?q=${q}`],
+  tunein: ["RADIO (TUNEIN)", "#0b7285", q => `https://tunein.com/search/?query=${q}`],
+};
+const nurWeb = u => { try { const a = new URL(/^[a-z][\w+.-]*:/i.test(u) ? u : "https://" + u); return /^https?:$/.test(a.protocol) && a.hostname.includes(".") ? a.href : null; } catch (x) { return null; } };
+const dj = (() => {
+  let g = null; try { g = JSON.parse(lies("dj", "null")); } catch (x) {}
+  g = g && typeof g === "object" ? g : {};
+  return { wer: DJS.some(d => d.id === g.wer) ? g.wer : "house", an: !!g.an,
+    dienste: Array.isArray(g.dienste) ? g.dienste.filter(k => DIENSTE[k]) : ["spotify", "youtube", "apple"],
+    links: (Array.isArray(g.links) ? g.links : []).filter(l => l && nurWeb(l.u)).map(l => ({ n: String(l.n || ""), u: nurWeb(l.u), dj: String(l.dj || "") })) };
+})();
+function merkDJ() { merk("dj", JSON.stringify(dj)); }
+function djJetzt() { return DJS.find(d => d.id === dj.wer); }
+const DJ_X = SPIEL_OX + 269, DJ_Y = 149;
+const TANZORTE = [[222, 182], [244, 196], [262, 180], [284, 198], [300, 180], [320, 194]].map(([x, y]) => ({ x: SPIEL_OX + x, y }));
+const djFigur = new Figur({}); djFigur.x = DJ_X; djFigur.y = DJ_Y - 4; djFigur.naechster = T + rnd(8, 20);
+const takt = d => T * d.bpm / 60;
+function updateDJ(dt) {
+  const d = djJetzt();
+  if (T > djFigur.naechster) { djFigur.naechster = T + rnd(dj.an ? 14 : 35, dj.an ? 30 : 80); djFigur.sag(dj.an ? pick(S.dj.lines[d.id]) : pick(S.dj.idle), 3); }
+  if (!dj.an) return;
+  if (Math.random() < dt * 2.5) teilchen(DJ_X + pick([-31, 31]) + rnd(-3, 3), 136, { text: "♪", vy: -12, vx: rnd(-5, 5), life: 1.8, c: pick(d.licht) });
+  if (Math.random() < dt / 5) { const m = pick(alle.filter(m => m.imSitz && !m.weg.length && m.daten.zustand === "laeuft")); if (m) teilchen(m.x + 5, m.y - 22, { text: "♪", vy: -7, vx: rnd(-2, 2), life: 1.8, c: pick(d.licht) }); }
+}
+function zeichneDJ(d, x, y, an) {
+  const t = takt(d), schlag = t % 1 < .5, L = { art: "mensch", hose: "#212529", ...d.L };
+  const wucht = !an ? 0 : d.id === "metal" ? (schlag ? 3 : 0) : d.id === "techno" ? (schlag ? 1 : 0) : Math.round(Math.sin(t * Math.PI) * 2) / 2;
+  y += wucht;
+  figur(L, x, y, { pose: !an ? "stand" : ["metal", "pop", "latin", "schlager", "house"].includes(d.id) && Math.floor(t / 8) % 2 ? "cheer" : "type", phase: 3, sitzt: true });
+  const hx = Math.round(x) - 4, hy = Math.round(y) - 21;
+  const hoerer = (c = "#343a40") => { R(hx - 1, hy - 1.5, 10, 1.5, c); R(hx - 2, hy + 2, 2, 4, c); R(hx + 8, hy + 2, 2, 4, c); R(hx - 2, hy + 3, .5, 2, d.licht[0]); R(hx + 9.5, hy + 3, .5, 2, d.licht[0]); };
+  const strich = (sx, sy, n, c) => { for (let i = 0; i < n; i++) R(sx + (an ? Math.sin(t * Math.PI + sx) * i * .18 : 0), sy + i * 1.5, 1.5, 1.5, i % 2 ? c : hell(c, .18)); };
+  if (d.id === "house") {   // großer Käsewürfel mit Leuchtgesicht
+    R(hx - 4, hy - 5, 16, 14, "#fcc419"); R(hx - 4, hy - 5, 16, 1.5, "#ffe066"); R(hx + 10, hy - 3.5, 2, 12.5, "#e8a400"); U(hx - 4, hy - 5, 16, 14);
+    for (const [a, b, g] of [[-3, 6, 2], [8, -3, 1.5], [1, -3.5, 1], [6, 7, 1.5]]) R(hx + a, hy + b, g, g, "#d98e04");
+    const c = an ? ["#fff", "#5ef1ff", "#ff8fd8"][Math.floor(t / 4) % 3] : "#7a5a10", zu = an && t % 8 < .3;
+    for (const a of [-1.5, 5.5]) R(hx + a, hy + (zu ? 1 : -.5), 3.5, zu ? .5 : 3.5, c);
+    R(hx - 1.5, hy + 4.5, 1, 1, c); R(hx + 8, hy + 4.5, 1, 1, c); R(hx - .5, hy + 5.5, 8.5, 1, c); if (an && schlag) R(hx + .5, hy + 6.5, 6.5, 1, c);
+  } else if (d.id === "metal") {   // Haare fliegen, Totenkopf am Leiberl
+    R(x - 1.5, y - 11.5, 3, 2.5, "#f1f3f5"); P(x - 1, y - 11, DUNKEL); R(x + .5, y - 11, .5, 1, DUNKEL);
+    for (const a of [-2, -.5, 7, 8.5]) strich(hx + a, hy + 4, an && schlag ? 5 : 7, "#3b2416");
+    if (an && schlag) { R(hx - 1, hy, 10, 6, "#3b2416"); for (let i = 0; i < 5; i++) R(hx + i * 2, hy + 5, 1, 3 + i % 2, "#3b2416"); }
+    R(x - 7, y - 10, 2, 1, "#adb5bd"); R(x + 5, y - 10, 2, 1, "#adb5bd");
+  } else if (d.id === "reggae") {   // Strickmütze und Rastazöpfe
+    for (const a of [-2.5, -1, 7.5, 9]) strich(hx + a, hy + 2, 8, "#24150c");
+    R(hx - 1, hy - 1, 10, 2, "#e03131"); R(hx - 1.5, hy - 3, 11, 2, "#fcc419"); R(hx - 1, hy - 5, 10, 2, "#2f9e44"); R(hx + 1, hy - 6, 6, 1, "#1b1a22");
+    R(hx + 1, hy + 3, 3, 2, "#1b1a22"); R(hx + 4.5, hy + 3, 3, 2, "#1b1a22"); R(hx + 1, hy + 3, 1, .5, "#adb5bd");
+  } else if (d.id === "hiphop") { hoerer("#f8f9fa"); for (let i = 0; i < 4; i++) { P(x - 3 + i, y - 12.5 + i * .8, "#ffd43b"); P(x + 2 - i, y - 12.5 + i * .8, "#ffd43b"); } R(x - 1, y - 9.5, 2, 2, "#ffd43b"); }
+  else if (d.id === "techno") { hoerer("#111114"); R(hx + .5, hy + 3, 7, 2, "#050507"); R(hx + 1, hy + 3, 2, .5, "#868e96"); }
+  else if (d.id === "disco") {   // Afro und Sternenbrille
+    const c = "#3b1f10"; R(hx - 3, hy - 5, 14, 6, c); R(hx - 4, hy - 3, 3.5, 9, c); R(hx + 8.5, hy - 3, 3.5, 9, c); R(hx - 1, hy - 6, 10, 1, c); for (let i = 0; i < 5; i++) P(hx - 2 + i * 3, hy - 4 + i % 2 * 2, "#5c3420");
+    R(hx + .5, hy + 3, 3, 2, "#ff5ec7"); R(hx + 4.5, hy + 3, 3, 2, "#ff5ec7"); R(hx + 3.5, hy + 3.5, 1, .5, "#ff5ec7"); R(hx - 1, hy + 6.5, 1, 2, "#ffd43b"); R(hx + 8, hy + 6.5, 1, 2, "#ffd43b");
+  } else if (d.id === "rock") { R(hx, hy - 3, 8, 3, "#1b1a22"); R(hx + 4, hy - 5, 5, 3, "#1b1a22"); R(hx + 5, hy - 4.5, 3, .5, "#495057"); R(hx - .5, hy + 2, 1, 4, "#1b1a22"); R(hx + 7.5, hy + 2, 1, 4, "#1b1a22"); R(x - 4, y - 13, 2, 4, "#111"); R(x + 2, y - 13, 2, 4, "#111"); R(x - 1.5, y - 13, 3, 6, "#f8f9fa"); }
+  else if (d.id === "synthwave") { hoerer("#7950f2"); R(hx, hy + 2.5, 8, 2.5, "#1b1030"); R(hx + (an ? (T * 8) % 7 : 1), hy + 3, 1.5, 1.5, "#5ef1ff"); }
+  else if (d.id === "lofi") { R(hx - 1, hy - 1.5, 10, 1, "#8ba888"); R(hx - 2.5, hy + 1.5, 2.5, 4, "#8ba888"); R(hx + 8, hy + 1.5, 2.5, 4, "#8ba888"); R(hx + 1, hy + 3, 2.5, 1, "#d8c3a5"); R(hx + 5, hy + 3, 2.5, 1, "#d8c3a5"); }
+  else if (d.id === "jazz") { R(hx - 2, hy - 2, 11, 2, "#1b1a22"); R(hx - 3, hy - 3.5, 10, 2, "#1b1a22"); P(hx + 2, hy - 4.5, "#1b1a22"); R(x - 2, y - 13, 1.5, 1.5, "#e03131"); R(x + .5, y - 13, 1.5, 1.5, "#e03131"); }
+  else if (d.id === "classical") { for (const a of [-2, 8]) for (let i = 0; i < 3; i++) R(hx + a, hy + i * 2.5, 2, 2, i % 2 ? "#dee2e6" : "#f8f9fa"); R(hx - 1, hy - 2, 10, 3, "#f8f9fa"); R(hx + 1, hy - 1.5, 6, .5, "#ced4da"); R(x - 1, y - 13, 2, 4, "#f8f9fa"); R(x - 4, y - 13, .5, 6, "#ffd43b"); R(x + 3.5, y - 13, .5, 6, "#ffd43b"); }
+  else if (d.id === "latin") { R(hx - 1.5, hy - 1, 3, 3, "#e64980"); P(hx - .5, hy, "#ffd43b"); R(hx - 1.5, hy + 7, 1.5, 1.5, "#ffd43b"); R(hx + 8, hy + 7, 1.5, 1.5, "#ffd43b"); R(hx + 3, hy + 6, 2.5, 1, "#e03131"); }
+  else if (d.id === "country") { R(hx - 3, hy - 1, 14, 1.5, "#8d5524"); R(hx + .5, hy - 5, 7, 4, "#a9744f"); R(hx + .5, hy - 2, 7, 1, "#5c3a1e"); R(hx + 3, hy - 5, 2, 1, "#8d5524"); R(x - 3, y - 13, 6, 1.5, "#c92a2a"); R(x - 1, y - 11.5, 2, 1.5, "#c92a2a"); }
+  else if (d.id === "schlager") { R(hx - 2, hy - 1, 12, 1.5, "#2b5f2b"); R(hx + .5, hy - 4.5, 7, 3.5, "#2f7d32"); R(hx + .5, hy - 2, 7, 1, "#e8b04a"); R(hx + 7, hy - 7, 1, 5, "#f8f9fa"); R(hx + 7.5, hy - 8, 1, 3, "#e03131"); R(x - 3, y - 13, 1, 7, "#7a4f2a"); R(x + 2, y - 13, 1, 7, "#7a4f2a"); R(x - 2, y - 10, 4, 1, "#7a4f2a"); }
+  else if (d.id === "pop") { hoerer("#ff8fd8"); R(hx + 4, hy, 5, 2, "#74c0fc"); R(hx + 7, hy + 2, 2, 8, "#74c0fc"); R(hx + 1, hy + 2, 2, .5, "#fff"); P(hx + 6.5, hy + 5, "#ffd43b"); }
+  else if (d.id === "dnb") { hoerer("#5f3dc4"); R(hx + 3, hy + 1, 2, 1.5, DUNKEL); P(hx + 3, hy + 1, "#fff"); }
+}
+function zeichneTanzflaeche() {
+  const d = djJetzt(), ox = SPIEL_OX + 210, t = takt(d);
+  R(ox - 1, 163, 122, 43, "#0b0a12");
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) {
+    const n = dj.an ? (i * 2 + j * 3 + Math.floor(t) * 7) % 5 : 9;
+    R(ox + i * 10 + .5, 164 + j * 10.2 + .5, 9, 9.2, n < 3 ? d.licht[n] : (i + j) % 2 ? "#2b2545" : "#241f3a");
+    if (n < 3) R(ox + i * 10 + .5, 164 + j * 10.2 + .5, 9, 9.2, "rgba(11,10,18,.45)");
+  }
+}
+function zeichneDJPult() {
+  const d = djJetzt(), x = DJ_X, t = takt(d), puls = dj.an && t % 1 < .35;
+  for (const s of [-1, 1]) {   // Boxen
+    const bx = x + s * 31 - 6; R(bx, 136, 12, 24, "#1b1a22"); U(bx, 136, 12, 24, "#495057"); R(bx, 160, 12, 1, "rgba(0,0,0,.4)");
+    R(bx + 4, 139, 4, 4, "#495057"); const g = puls ? 8 : 7; R(bx + 6 - g / 2, 151 - g / 2, g, g, puls ? d.licht[0] : "#495057"); R(bx + 4, 149, 4, 4, "#111114");
+  }
+  zeichneDJ(d, x, DJ_Y, dj.an);
+  R(x - 23, 146, 46, 14, "#2a2838"); R(x - 24, 144, 48, 3, "#495057"); R(x - 24, 144, 48, .5, "#adb5bd"); R(x - 23, 160, 46, 1, "rgba(0,0,0,.4)");
+  for (const s of [-1, 1]) {   // Plattenteller
+    const px = x + s * 15; R(px - 5, 141.5, 10, 2.5, "#111114"); R(px - 4, 141, 8, 1, "#343a40"); const w = dj.an ? Math.sin(T * 9 * s) * 3.5 : 2; R(px + w - .5, 141.5, 1.5, 1, d.licht[0]); R(px - 1, 142, 2, .5, "#f8f9fa");
+  }
+  R(x - 6, 142, 12, 2, "#343a40"); for (let i = 0; i < 5; i++) R(x - 5 + i * 2.2, 142.5, 1, 1, dj.an ? d.licht[(i + Math.floor(t * 2)) % 3] : "#868e96");
+  const w = txtW(d.name, .5); txt(d.name, x - w / 2, 149, dj.an ? d.licht[0] === "#1b1a22" ? "#fff" : d.licht[0] : "#adb5bd", .5);
+  for (let i = 0; i < 20; i++) { const h = dj.an ? 1 + Math.abs(Math.sin(t * 2.2 + i * 1.7)) * 3.5 : .5; R(x - 20 + i * 2, 158.5 - h, 1.5, h, d.licht[i % 3]); }   // Pegel
+}
+function djBild(ziel, d) {   // Porträt: kurz auf die große Fläche malen und kopieren, das nächste Bild übermalt es
+  const g = 24; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); R(0, 0, g, g, d.licht[0]); R(0, 0, g, g, "rgba(27,26,34,.72)");
+  zeichneDJ(d, 12, 31, false);
+  ziel.width = ziel.height = 144; const z = ziel.getContext("2d"); z.imageSmoothingEnabled = false; z.drawImage(cv, 0, 0, g * K, g * K, 0, 0, 144, 144); ctx.restore();
+}
+let djTab = null;
+function spieleMusik(url) {
+  const u = nurWeb(url); if (!u) return;
+  // denselben Tab wiederverwenden, damit nicht zwei Lieder gleichzeitig laufen (geht nicht bei jedem Dienst)
+  if (djTab && !djTab.closed) { try { djTab.location.href = u; djTab.focus(); } catch (x) { djTab = null; } } else djTab = null;
+  if (!djTab) { djTab = window.open(u, "_blank"); if (!djTab) { meldung(esc(S.dj.blocked), null); return; } try { djTab.opener = null; } catch (x) {} }
+  const war = dj.an; dj.an = true; merkDJ(); djFigur.sag(pick(S.dj.lines[dj.wer]), 3); djFigur.naechster = T + rnd(14, 25);
+  if (!war) alle.filter(m => m.frei && m.kannPause && m !== clawdi).slice(0, 3).forEach(m => m.tanzen());
+  zeigeDJ();
+}
+function zeigeDJ() {
+  stoppeSpiel(); offenesPanel = "dj";
+  const X = S.dj, d = djJetzt(), q = encodeURIComponent(d.q), box = document.getElementById("panelBox"), oben = box.querySelector(".djs") ? box.scrollTop : 0;
+  const eigene = dj.links.filter(l => !l.dj || l.dj === d.id);
+  box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🎧 ${esc(d.name)}<small>${esc(X.genres[d.id])}</small></h2>
+    <p class="hinweisbox">"${esc(X.lines[d.id][0])}"</p>
+    <div class="spielen">${dj.dienste.map(k => `<button class="px" data-dienst="${k}" style="background:${DIENSTE[k][1]}">▶ ${esc(DIENSTE[k][0])}</button>`).join("")}
+      ${eigene.map(l => `<button class="px" data-eigen="${dj.links.indexOf(l)}" title="${esc(l.u)}">★ ${esc(l.n)}</button>`).join("")}
+      ${dj.an ? `<button class="px" id="djAus">■ ${esc(X.stop)}</button>` : ""}</div>
+    <p class="leer">${esc(dj.dienste.length || eigene.length ? dj.an ? X.playing : X.how : X.none)}</p>
+    <h3>${esc(X.pick)}</h3><div class="djs">${DJS.map(x => `<button class="dj${x === d ? " an" : ""}" data-dj="${x.id}"><canvas></canvas><b>${esc(x.name)}</b>${esc(X.genres[x.id])}</button>`).join("")}</div>
+    <h3>★ ${esc(X.own)}</h3>${dj.links.length ? "<ul>" + dj.links.map((l, i) => `<li><span style="flex:1;overflow-wrap:anywhere"><b>${esc(l.n)}</b> <span class="leer">${esc(l.dj ? DJS.find(x => x.id === l.dj)?.name || "" : X.all_djs)}</span></span><button class="lk" data-weg="${i}">✖ ${esc(X.remove)}</button></li>`).join("") + "</ul>" : `<p class="leer">${esc(X.own_help)}</p>`}
+    <form id="djLink"><input type="text" name="u" required maxlength="500" placeholder="${esc(X.url_ph)}"><input type="text" name="n" maxlength="24" placeholder="${esc(X.name_ph)}" style="flex:0 1 130px;min-width:110px">
+      <select name="dj"><option value="">${esc(X.all_djs)}</option>${DJS.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><button class="px">+ ${esc(X.add)}</button></form>
+    <h3>${esc(X.services)}</h3><div class="haken">${Object.entries(DIENSTE).map(([k, v]) => `<label><input type="checkbox" data-an="${k}"${dj.dienste.includes(k) ? " checked" : ""}>${esc(v[0])}</label>`).join("")}</div>`;
+  document.getElementById("panel").style.display = "flex"; box.scrollTop = oben;
+  document.getElementById("zu").onclick = schliessePanel;
+  box.querySelectorAll("[data-dj]").forEach((b, i) => {
+    djBild(b.querySelector("canvas"), DJS[i]);
+    b.onclick = () => { dj.wer = b.dataset.dj; merkDJ(); djFigur.sag(pick(S.dj.lines[dj.wer]), 3); ton([[440, .05], [660, .07]]); zeigeDJ(); box.scrollTop = 0; };
+  });
+  box.querySelectorAll("[data-dienst]").forEach(b => b.onclick = () => spieleMusik(DIENSTE[b.dataset.dienst][2](q)));
+  box.querySelectorAll("[data-eigen]").forEach(b => b.onclick = () => spieleMusik(dj.links[+b.dataset.eigen].u));
+  box.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => { dj.links.splice(+b.dataset.weg, 1); merkDJ(); zeigeDJ(); });
+  box.querySelectorAll("[data-an]").forEach(b => b.onchange = () => { dj.dienste = Object.keys(DIENSTE).filter(k => k === b.dataset.an ? b.checked : dj.dienste.includes(k)); merkDJ(); zeigeDJ(); });
+  const aus = box.querySelector("#djAus"); if (aus) aus.onclick = () => { dj.an = false; merkDJ(); if (djTab && !djTab.closed) { try { djTab.close(); } catch (x) {} } djTab = null; meldung(esc(X.stopped), null); zeigeDJ(); };
+  box.querySelector("#djLink").onsubmit = ev => {
+    ev.preventDefault(); const f = ev.target, u = nurWeb(f.u.value.trim()); if (!u) { f.u.select(); meldung(esc(X.bad_link), null); return; }
+    dj.links.push({ n: f.n.value.trim() || new URL(u).hostname.replace(/^www\./, "").slice(0, 24), u, dj: f.elements.dj.value }); merkDJ(); ton(TON_MUENZE); zeigeDJ();
   };
 }
 
@@ -3278,6 +3457,7 @@ stilWahl.innerHTML = Object.keys(STILE).map(k => `<option value="${k}">${esc(S.u
 sprachWahl.innerHTML = EINST.sprachen.map(([k, n]) => `<option value="${esc(k)}"${k === EINST.sprache ? " selected" : ""}>${esc(n.toUpperCase())}</option>`).join("");
 sprachWahl.style.display = EINST.sprachen.length > 1 ? "" : "none";
 sprachWahl.onchange = async () => { await fetch("/einstellung", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "sprache=" + encodeURIComponent(sprachWahl.value) }).catch(() => null); location.reload(); };
+djKnopf.textContent = "🎧 DJ"; djKnopf.title = S.dj.button_tip; djKnopf.onclick = () => zeigeDJ();
 einstKnopf.textContent = "⚙ " + S.ui.settings; einstKnopf.title = S.ui.settings_tip;
 einstKnopf.onclick = () => zeigeEinstellungen();
 function zeigeEinstellungen() {
@@ -3444,7 +3624,7 @@ function schritt(jetzt) {
   for (const m of alle) m.update(dt);
   for (const b of besucher) b.update(dt);
   katze.update(dt); hund.update(dt); putz.update(dt);
-  updateChats(); ereignisse(); updateHimmel(dt); updateSpezial(dt); updateStammgast();
+  updateChats(); ereignisse(); updateHimmel(dt); updateSpezial(dt); updateStammgast(); updateDJ(dt);
 
   kamSchritt(dt);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#0b0a12"; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -3478,7 +3658,7 @@ function schritt(jetzt) {
   zeichnePartikel(dt);
   for (const m of [...alle, ...besucher]) m.zeichneBlase();
   if (stil === "beisl") stammgast.zeichneBlase();
-  putz.zeichneBlase();
+  putz.zeichneBlase(); djFigur.zeichneBlase();
   if (einrichten) for (const t of tische) { const ok = tischOk(t) || (zieh && zieh.tisch !== t); U(t.x - 2, t.y - (t.spezial ? 25 : 14), t.w + 4, t.spezial ? 41 : 30, ok ? "#ffd43b" : "#ff6b6b"); }
   if (einrichten) zeichneLinien();
   zeichneBlasen();
