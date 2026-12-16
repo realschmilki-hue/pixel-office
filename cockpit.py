@@ -44,9 +44,9 @@ EINSTELLUNGEN = HIER / "einstellungen.ini"
 SPRACHORDNER = HIER / "sprachen"
 
 
-# Spenden-Link für den "Bestich Pia"-Knopf (öffentliche Version). In der eigenen einstellungen.ini mit
-# donate_link = off abschalten.
-SPENDEN_LINK = ""
+# Seite, auf der Nutzer der öffentlichen Version Ideen hinterlassen (z.B. die Issues-Seite auf GitHub). Leer = die Idee
+# wird nur kopiert. Pias Spendenglas nimmt kein Geld an, abschalten mit donation_jar = off in einstellungen.ini.
+FEEDBACK_LINK = ""
 
 
 def lies_einstellungen() -> dict[str, str]:
@@ -54,7 +54,7 @@ def lies_einstellungen() -> dict[str, str]:
     e = {"name": "PIXEL OFFICE", "language": "en", "port": "8765", "desktop_file": "Pixel-Office.html",
          "windows_task_filter": "", "event_minutes": "15", "minipc_enabled": "no", "minipc_host": "", "minipc_folder": "",
          "phone_ntfy_topic": "", "phone_time": "09:00", "cleaner_main_folder": "",
-         "stats_usd_eur": "0.92", "stats_claude_plan": "", "stats_elevenlabs_key_file": "", "stats_elevenlabs_folder": "", "donate_link": SPENDEN_LINK}
+         "stats_usd_eur": "0.92", "stats_claude_plan": "", "stats_elevenlabs_key_file": "", "stats_elevenlabs_folder": "", "donation_jar": "on", "feedback_link": FEEDBACK_LINK}
     cp = configparser.ConfigParser(interpolation=None)
     try:
         cp.read(EINSTELLUNGEN, encoding="utf-8-sig")
@@ -459,11 +459,32 @@ def starte_claude(projekt: str, todo: str, antwort: str, ordner: str | None = No
     return nr
 
 
-def lies_laeufe(n: int = 8) -> list[dict]:
+def raeume_laeufe_auf(tage: int = 3) -> int:
+    """Clawdi aufräumen: fertige oder fehlgeschlagene Läufe, älter als `tage`, nach laeufe\\archiv schieben."""
+    if not LAEUFE.exists():
+        return 0
+    grenze = datetime.now() - timedelta(days=tage)
+    archiv = LAEUFE / "archiv"
+    n = 0
+    for d in LAEUFE.glob("*.json"):
+        try:
+            l = json.loads(d.read_text(encoding="utf-8"))
+            ende = datetime.fromisoformat(l.get("ende") or l.get("start") or "")
+        except (OSError, ValueError):
+            continue
+        if l.get("status") in ("fertig", "fehler") and ende < grenze:
+            archiv.mkdir(exist_ok=True)
+            d.replace(archiv / d.name)
+            n += 1
+    return n
+
+
+def lies_laeufe(n: int = 8, mit_archiv: bool = False) -> list[dict]:
     if not LAEUFE.exists():
         return []
     liste = []
-    for d in sorted(LAEUFE.glob("*.json"), reverse=True)[:n]:
+    dateien = list(LAEUFE.glob("*.json")) + (list((LAEUFE / "archiv").glob("*.json")) if mit_archiv else [])
+    for d in sorted(dateien, key=lambda x: x.name, reverse=True)[:n]:
         try:
             l = json.loads(d.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -634,7 +655,7 @@ def stats_daten() -> dict:
         "plan": ein.get("stats_claude_plan", ""),
         "eleven": statistik.eleven(ein.get("stats_elevenlabs_key_file", ""), heute),
         "eleven_pro_seite_30_tage": _eleven_pro_seite(),
-        "fakten": statistik.projekt_fakten(konten, heute_liste, kern.lies_erledigt(ERLEDIGT), haupt_erledigt(), lies_laeufe(50), heute),
+        "fakten": statistik.projekt_fakten(konten, heute_liste, kern.lies_erledigt(ERLEDIGT), haupt_erledigt(), lies_laeufe(200, mit_archiv=True), heute),
         "projekte": [p for p, k in konten.items() if not archiviert(k)],
         "berichte": dateien("berichte"), "bewertungen": dateien("bewertungen"),
         "steuer": lies_steuer_liste(),
@@ -1414,7 +1435,8 @@ class Anfrage(BaseHTTPRequestHandler):
                 seite = (HIER / "buero.html").read_text(encoding="utf-8")
                 daten = {"name": ein["name"].upper(), "sprache": ein["language"] or "en", "sprachen": sprachen(),
                          "event_minutes": ein.get("event_minutes", "15"),
-                         "donate": "" if ein.get("donate_link", "").lower() in ("", "off", "no", "aus") else ein["donate_link"]}
+                         "glas": ein.get("donation_jar", "on").lower() not in ("off", "no", "aus"),
+                         "feedback": ein.get("feedback_link", "") if ein.get("feedback_link", "").startswith("https://") else ""}
                 seite = seite.replace("/*SPRACHE*/null", json.dumps(lade_sprache(), ensure_ascii=False).replace("</", "<\\/"), 1)
                 seite = seite.replace('/*EINSTELLUNGEN*/{ name: "PIXEL OFFICE", sprache: "en", sprachen: [] }',
                                       json.dumps(daten, ensure_ascii=False).replace("</", "<\\/"), 1)
@@ -1635,6 +1657,10 @@ def main() -> int:
         eleven_waechter()
         try:
             steuer_erinnerungen()
+        except Exception:
+            (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
+        try:
+            raeume_laeufe_auf()
         except Exception:
             (HIER / "fehler.log").write_text(f"{datetime.now()}\n{traceback.format_exc()}", encoding="utf-8")
         schreibe_desktop()

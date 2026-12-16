@@ -790,12 +790,6 @@
     "highscore": "NEW HIGHSCORE! BOW BEFORE ME!",
     "office_new": "NEW OFFICE: {name}! MOVE SOME DESKS IN.",
     "desks_done": "LOOKS GREAT! TEAMWORK!",
-    "bribe": [
-      "A BRIBE? FOR ME?!",
-      "I SEE NOTHING. I KNOW NOTHING. THANK YOU!",
-      "THIS GOES STRAIGHT INTO THE DESIGN BUDGET. AND COFFEE.",
-      "PIXEL TEARS OF JOY!"
-    ],
     "stats_tax": [
       "RECEIPTS! I LOVE RECEIPTS.",
       "A RECEIPT A DAY KEEPS THE TAX MAN AT BAY.",
@@ -842,6 +836,16 @@
       "I'LL ALLOW IT. FOR NOW.",
       "SWEET DREAMS. OF PROFIT.",
       "NOBODY SAW ME HERE."
+    ],
+    "donate": [
+      "NOT FOR US! GIVE IT TO A GOOD CAUSE.",
+      "KEEP YOUR COINS. GIVE ME IDEAS!",
+      "A GOOD CAUSE NEEDS IT MORE THAN MY PLANT."
+    ],
+    "donate_idea": [
+      "OOH, AN IDEA! EVEN BETTER THAN MONEY.",
+      "PIXEL TEARS OF JOY!",
+      "THIS GOES STRAIGHT ONTO MY MOOD BOARD."
     ]
   },
   "banner": {
@@ -1205,13 +1209,16 @@
     "arrange": "ARRANGE DESKS",
     "reset": "RESET DESKS",
     "arrange_help": "Arrange desks: drag any desk to a new spot, also into another office (the offices are below the main office). Build groups as you like. Saved in this browser.",
-    "arrange_bar": "Drag desks to a new spot (also into other offices). Red frame = not a free spot.",
+    "arrange_bar": "Drag desks to a new spot (also into other offices). With the lock on they snap into line with other desks. Red frame = not a free spot.",
     "done": "DONE",
     "bad_spot": "That spot doesn't work (too close to another desk or not on the floor). The desk went back.",
     "remove_confirm": "Remove the office \"{name}\"? Its desks go back to the main office.",
     "reset_confirm": "Put all desks back to their normal places?",
     "sleep_room": "Sleeping room",
-    "sleep_sign": "PSST! PROJECTS ON PAUSE"
+    "sleep_sign": "PSST! PROJECTS ON PAUSE",
+    "lock_on": "ALIGN: ON",
+    "lock_off": "ALIGN: OFF",
+    "lock_tip": "Lock: while you drag, a desk snaps to the same line as the other desks (green lines). Click to switch it on or off."
   },
   "games": {
     "mole": {
@@ -1247,26 +1254,21 @@
     "empty": "No scores yet. Be the first!",
     "boss_hit": "OUCH, THE BOSS!"
   },
-  "bribe": {
-    "title": "BRIBE PIA",
-    "jar_tip": "Pia's bribe jar",
-    "intro": "Pixel Pia, head of design, officially accepts bribes. From 1 cent upwards. Yes, really. One cent. Write your idea for the Pixel Office below and bribe Pia. The human behind Pia reads every single idea.",
+  "donate": {
+    "title": "DONATIONS",
+    "jar_tip": "Pia's donation jar",
+    "answer": "No donations for us, thank you! Please give it to a good cause instead. And then tell us what we can add or change here.",
+    "more": "Pick any good cause you like. Pia is happy either way. What she really collects are ideas for the Pixel Office:",
     "idea_ph": "Your idea, e.g. \"a disco ball for the space station\" or \"Moppi needs a skateboard\"",
-    "button": "COPY IDEA & BRIBE PIA",
-    "how": "Pia copies your idea. Paste it into the message field of the bribe page that opens. You can also just bribe her without an idea, she won't complain.",
-    "price_title": "Official bribe price list",
-    "prices": [
-      "1 cent: Pia sheds a single pixel tear of joy.",
-      "50 cents: Pia hums your idea all day. Badly.",
-      "1 euro: half a coffee. Pia designs twice as fast for 4 minutes.",
-      "5 euros: Pia seriously considers naming a plant after you.",
-      "More: Moppi mops your name into the floor. It dries, but it was there."
-    ],
-    "small_print": "Small print: bribes are voluntary and buy no guarantee. Pia is incorruptible (mostly). With very small amounts, most of it goes to the payment provider. Pia finds that hilarious.",
-    "clip": "Idea for Pixel Pia: {idea}",
-    "copied": "Idea copied! Paste it into the message on the bribe page. Pia is already blushing.",
-    "thanks": "Pia is counting the coins. Thank you!",
-    "panel_hint": "Pia also takes bribes for ideas, from 1 cent.",
-    "panel_button": "BRIBE PIA"
+    "button_link": "COPY IDEA & OPEN FEEDBACK PAGE",
+    "button_copy": "COPY IDEA",
+    "how_link": "Pia copies your idea and opens the feedback page. Paste it there.",
+    "how_copy": "Pia copies your idea. Paste it as a message on the page where you got the Pixel Office.",
+    "clip": "Idea for the Pixel Office: {idea}",
+    "copied_link": "Idea copied! Paste it on the feedback page that just opened.",
+    "copied": "Idea copied! Now paste it on the page where you got the Pixel Office.",
+    "copy_failed": "Copying did not work. Your idea is marked: press Ctrl+C to copy it.",
+    "panel_hint": "Want to donate? Pia has an opinion on that.",
+    "panel_button": "DONATE"
   }
 }

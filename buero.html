@@ -70,7 +70,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #panel form input[type=text]{flex:1;min-width:160px;font:inherit;font-size:9px;padding:6px;border:2px solid var(--rand);background:#fff}
 #panel form select{font:inherit;font-size:9px;border:2px solid var(--rand);background:#fff;padding:4px}
 #panel form .px{font-size:8px;padding:5px 7px}
-#einrichtLeiste{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:7;display:none;gap:10px;align-items:center;background:#1b1a22;color:#fff;border:2px solid #ffd43b;padding:8px 12px;font-size:9px}
+#einrichtLeiste{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:7;display:none;gap:10px;align-items:center;background:#1b1a22;color:#fff;border:2px solid #ffd43b;padding:8px 12px;font-size:9px;line-height:1.5;width:max-content;max-width:min(680px,94vw)}
 #spielListe ol{margin:4px 0 0 18px;padding:0}#spielListe li{display:list-item;padding:2px 0}
 #panel select.px{background:#1b1a22;color:#fff;border:2px solid #fff;font-size:8px;padding:4px;max-width:100%}
 </style>
@@ -90,7 +90,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
   <a class="px" href="/uebersicht" id="uebersichtLink"></a>
 </div>
 <div id="banner"></div>
-<div id="einrichtLeiste"><span id="einrichtText"></span><button class="px" id="einrichtFertig"></button></div>
+<div id="einrichtLeiste"><span id="einrichtText"></span><button class="px" id="einrichtSchloss"></button><button class="px" id="einrichtFertig"></button></div>
 <div id="meldungen"></div>
 <div id="buehne"><canvas id="c" width="384" height="216"></canvas></div>
 <div id="panel"><div class="box" id="panelBox"></div></div>
@@ -726,9 +726,9 @@ function ecken(weg, sx, sy, genau = false) {
 /* Wegsuche in einem Raum: Raster mit 2 Pixeln, Tische, Betten und Möbel sind Hindernisse.
    Danach werden die Ecken gestrichen, wo man frei durchsieht, damit die Leute direkt gehen. */
 const RG = 2, RC = Math.ceil(W / RG), RR = Math.ceil(H / RG);
-function hindernisse(r) {   // lokale Rechtecke [x0, y0, x1, y1] in Fuß-Höhe
+function hindernisse(r, mitTischen = true) {   // lokale Rechtecke [x0, y0, x1, y1] in Fuß-Höhe
   const L = [];
-  for (const t of [...tische, ...betten]) {
+  for (const t of mitTischen ? [...tische, ...betten] : []) {
     if (raumBei(t.cx, t.sitzY) !== r) continue;
     const lx = t.x - r.ox, ly = t.y - r.oy;
     L.push(t.bett ? [lx - 1, ly - 3, lx + t.w + 1, ly + 30] : [lx - 1, ly - 3, lx + t.w + 1, ly + 15]);
@@ -878,21 +878,59 @@ function setzeTisch(t, x, y, m) {
   t.x = x; t.y = y; t.cx = x + Math.floor(t.w / 2); t.sitzY = y + 5; t.gangY = y + 22;
   if (m && m.imSitz && !m.weg.length) { m.x = t.cx; m.y = t.sitzY; }
 }
-function tischOk(t) {
-  const r = raumBei(t.cx, t.sitzY); if (!r || r.art !== "buero") return false;
-  const lx = t.x - r.ox, ly = t.y - r.oy;
+const tischOben = t => t.spezial ? 25 : 14;
+// Passt Tisch t an die Stelle x, y, ohne einen Tisch aus der Liste zu berühren? (rand = Mindestabstand)
+function tischPasst(t, x, y, liste, rand = 4) {
+  const r = raumBei(x + Math.floor(t.w / 2), y + 5); if (!r || r.art !== "buero") return false;
+  const lx = x - r.ox, ly = y - r.oy;
   if (lx < 8 || lx + t.w > W - 4 || ly < 72 || ly > H - 24) return false;
-  return !tische.some(o => o !== t && t.x < o.x + o.w + 4 && t.x + t.w + 4 > o.x && t.y - 14 < o.y + 18 && t.y + 18 > o.y - 14);
+  return !liste.some(o => o !== t && x < o.x + o.w + rand && x + t.w + rand > o.x && y - tischOben(t) < o.y + 14 + rand && y + 14 + rand > o.y - tischOben(o));
+}
+function tischOk(t) { return tischPasst(t, t.x, t.y, tische); }
+// Nächster freier Platz: zuerst im Hauptbüro (nicht auf Möbeln), dann in den anderen Büros
+function freierPlatz(t, x0, y0, liste) {
+  for (const r of RAEUME) {
+    if (r.art !== "buero") continue;
+    const moebel = [...hindernisse(r, false), ...(r.id === "haupt" ? [[250, 56, 300, 80], [290, 100, W, H]] : [])];
+    let best = null, bd = Infinity;
+    const xs = new Set([x0 - r.ox]), ys = new Set([y0 - r.oy, ...REIHEN]);
+    for (let x = 8; x <= W - 4 - t.w; x += 2) xs.add(x);
+    for (let y = 76; y <= H - 26; y += 2) ys.add(y);
+    for (const o of liste) if (raumBei(o.cx, o.sitzY) === r) { xs.add(o.x - r.ox); ys.add(o.y - r.oy); }
+    for (const y of ys) for (const x of xs) {
+      if (moebel.some(m => x < m[2] + 3 && x + t.w + 3 > m[0] && y - 4 < m[3] && y + 18 > m[1])) continue;
+      const inReihe = liste.some(o => raumBei(o.cx, o.sitzY) === r && o.y === y + r.oy);   // lieber in einer Reihe mit anderen
+      const d = Math.hypot(x + r.ox - x0, y + r.oy - y0) + (inReihe || REIHEN.includes(y) ? 0 : 40);
+      if (d < bd && tischPasst(t, x + r.ox, y + r.oy, liste)) { bd = d; best = { x: x + r.ox, y: y + r.oy }; }
+    }
+    if (best) return best;
+  }
+  return null;
 }
 function wendeLayoutAn() {
-  for (const m of alle) {
-    const t = m.tisch; if (!t) continue;
-    if (!t.basis) t.basis = { x: t.x, y: t.y };
-    if (t.bett) continue;
-    const l = layout[tischKey(m)], lr = l && RAEUME.find(r => r.id === l.raum);
-    let p = lr ? { x: lr.ox + l.x, y: lr.oy + l.y } : t.basis;
-    if (!raumBei(p.x + t.w / 2, p.y + 5)) p = t.basis;
-    if (t.x !== p.x || t.y !== p.y) { setzeTisch(t, p.x, p.y, m); if (m.tun && m.tun.art === "heim") m.heim(); }
+  if (zieh && zieh.tisch) return;   // gerade wird ein Tisch gezogen
+  const leute = alle.filter(m => m.tisch && !m.tisch.bett), fertig = [];
+  for (const m of leute) if (!m.tisch.basis) m.tisch.basis = { x: m.tisch.x, y: m.tisch.y, w: m.tisch.w };
+  const wunsch = m => {
+    const l = layout[tischKey(m)], r = l && RAEUME.find(r => r.id === l.raum);
+    return r ? { x: r.ox + l.x, y: r.oy + l.y } : null;
+  };
+  const stelle = (m, p, w) => {
+    const t = m.tisch, neu = t.x !== p.x || t.y !== p.y || t.w !== w; t.w = w;
+    if (neu) { setzeTisch(t, p.x, p.y, m); if (m.tun && m.tun.art === "heim" || m.weg.length && !m.tun) m.heim(); }
+    fertig.push(t);
+  };
+  // Reihenfolge: selbst hingestellte Tische bleiben, dann die Abteilungen, dann alle anderen (also auch neue)
+  const rang = m => wunsch(m) ? 0 : m.tisch.spezial ? 1 : 2;
+  for (const m of [...leute].sort((a, b) => rang(a) - rang(b))) {
+    const t = m.tisch, g = wunsch(m), p = g || t.basis; let ziel = null, breite = t.basis.w;
+    for (const w of new Set([t.basis.w, Math.min(t.basis.w, 30), Math.min(t.basis.w, 24)])) {
+      t.w = w; breite = w;
+      if (tischPasst(t, p.x, p.y, fertig, g ? 0 : 4)) ziel = p;
+      else if (!g || w === t.basis.w) ziel = freierPlatz(t, p.x, p.y, fertig);
+      if (ziel || t.spezial) break;
+    }
+    stelle(m, ziel || t.basis, ziel ? breite : t.basis.w);
   }
 }
 function legeTischAb(t, alt) {
@@ -901,7 +939,30 @@ function legeTischAb(t, alt) {
   const r = raumBei(t.cx, t.sitzY);
   if (m && r) { layout[tischKey(m)] = { raum: r.id, x: t.x - r.ox, y: t.y - r.oy }; merk("tische3", JSON.stringify(layout)); if (!m.imSitz || m.weg.length) m.heim(); }
 }
+// Ausricht-Schloss: beim Ziehen rasten Tische auf der Linie der anderen Tische ein
+let schloss = lies("schloss", "an") !== "aus", linien = null;
+function rasteEin(t, x, y) {
+  linien = null; if (!schloss) return { x, y };
+  const r = raumBei(x + Math.floor(t.w / 2), y + 5), andere = tische.filter(o => o !== t && raumBei(o.cx, o.sitzY) === r);
+  const naechste = (werte, v, max) => { let b = null, bd = max + .01; for (const w of werte) { const d = Math.abs(w - v); if (d < bd) { bd = d; b = w; } } return b; };
+  const ly = naechste(andere.map(o => o.y), y, 9), lx = naechste(andere.map(o => o.x), x, 7);
+  linien = { r, y: ly, x: lx };
+  return { x: lx ?? x, y: ly ?? y };
+}
+function zeichneLinien() {
+  if (!linien || !linien.r || !zieh || !zieh.tisch) return;
+  const { r, x, y } = linien;
+  if (y !== null) R(r.ox + 2, y - .5, W - 4, 1, "rgba(81,207,102,.9)");
+  if (x !== null) R(x - .5, r.oy + 60, 1, H - 64, "rgba(81,207,102,.9)");
+}
+function schlossKnopf() {
+  const b = document.getElementById("einrichtSchloss");
+  b.textContent = (schloss ? "🔒 " : "🔓 ") + (schloss ? S.rooms.lock_on : S.rooms.lock_off); b.title = S.rooms.lock_tip;
+  b.style.background = schloss ? "#2b8a3e" : "";
+}
+document.getElementById("einrichtSchloss").onclick = () => { schloss = !schloss; merk("schloss", schloss ? "an" : "aus"); schlossKnopf(); };
 function einrichtModus(an) {
+  schlossKnopf();
   einrichten = an; const l = document.getElementById("einrichtLeiste");
   l.style.display = an ? "flex" : "none";
   document.getElementById("einrichtText").textContent = S.rooms.arrange_bar;
@@ -2449,7 +2510,7 @@ function bindeRaeume(box) {
   box.querySelector("#layoutReset").onclick = () => { if (!confirm(S.rooms.reset_confirm)) return; layout = {}; merk("tische3", "{}"); wendeLayoutAn(); zeigePanel(personal); };
 }
 
-/* ================================================================ Spendenglas: Pia nimmt Bestechung an (ab 1 Cent) */
+/* ================================================================ Spendenglas: Pia nimmt kein Geld, nur Ideen */
 function glasPos(t) { return { x: t.x + t.w - 6, y: t.y - 7 }; }
 function zeichneSpendenglas(t) {
   const { x, y } = glasPos(t), w = Math.sin(T * 2) > .97;
@@ -2458,26 +2519,26 @@ function zeichneSpendenglas(t) {
   txt("$", x + 1, y + 1, "#2b8a3e", .5);
   if (Math.random() < .004) muenze(x + 2.5, y - 2);
 }
-function zeigeBestechung() {
+function zeigeSpende() {
   stoppeSpiel(); offenesPanel = "spende";
-  const B = S.bribe, box = document.getElementById("panelBox");
+  const B = S.donate, box = document.getElementById("panelBox"), link = EINST.feedback;
   box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🪙 ${esc(B.title)}</h2>
-    <p>${esc(B.intro)}</p>
-    <form id="bestechung" class="nachricht"><textarea name="idee" rows="3" maxlength="600" placeholder="${esc(B.idea_ph)}" style="flex:1 1 100%;min-height:54px"></textarea>
-    <button class="px">🪙 ${esc(B.button)}</button></form>
-    <p class="leer">${esc(B.how)}</p>
-    <h3>${esc(B.price_title)}</h3><ul>${B.prices.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
-    <p class="leer">${esc(B.small_print)}</p>`;
+    <p class="hinweisbox"><b>Pixel Pia:</b> ${esc(B.answer)}</p>
+    <p>${esc(B.more)}</p>
+    <form id="spendenIdee" class="nachricht"><textarea name="idee" rows="3" maxlength="600" required placeholder="${esc(B.idea_ph)}" style="flex:1 1 100%;min-height:54px"></textarea>
+    <button class="px">💡 ${esc(link ? B.button_link : B.button_copy)}</button></form>
+    <p class="leer">${esc(link ? B.how_link : B.how_copy)}</p>`;
   document.getElementById("panel").style.display = "flex";
   document.getElementById("zu").onclick = schliessePanel;
-  box.querySelector("#bestechung").onsubmit = async ev => {
+  if (designer) designer.sag(pick(S.say.donate), 4);
+  box.querySelector("#spendenIdee").onsubmit = async ev => {
     ev.preventDefault();
-    const idee = ev.target.idee.value.trim();
-    if (idee) { try { await navigator.clipboard.writeText(tf(B.clip, { idea: idee })); } catch (e) {} }
-    window.open(EINST.donate, "_blank", "noopener");
-    if (designer) { designer.sag(pick(S.say.bribe), 3); for (let i = 0; i < 6; i++) setTimeout(() => muenze(designer.x + rnd(-4, 4), designer.y - 20), i * 120); }
-    ton(TON_MUENZE); schliessePanel();
-    meldung(esc(idee ? B.copied : B.thanks), designer);
+    const idee = ev.target.idee.value.trim(); if (!idee) return;
+    let kopiert = true; try { await navigator.clipboard.writeText(tf(B.clip, { idea: idee })); } catch (e) { kopiert = false; }
+    if (!kopiert) { ev.target.idee.select(); meldung(esc(B.copy_failed), designer); return; }
+    if (link) window.open(link, "_blank", "noopener");
+    if (designer) designer.sag(pick(S.say.donate_idea), 3);
+    ton(TON_MUENZE); schliessePanel(); meldung(esc(link ? B.copied_link : B.copied), designer);
   };
 }
 
@@ -2973,7 +3034,7 @@ function zeigePanel(m) {
   let html = `<button class="px zu" id="zu">X</button><h2>${esc(L.name)}<small>${esc(ARTNAME[L.art] || "")}</small></h2>
     <div class="zeile">${S.panel.department}: <b>${esc(m === clawdi ? S.panel.claude_todos : d.name)}</b> · ${S.panel.birthday}: ${gbText(L)}${m.geburtstag ? " 🎂 " + S.panel.today : ""}</div>
     ${d.status ? `<div class="zeile">${esc(d.status)}</div>` : ""}`;
-  if (d.rolle === "design" && EINST.donate) html += `<p class="leer">🪙 ${esc(S.bribe.panel_hint)} <button class="lk" id="bestechKnopf">${esc(S.bribe.panel_button)}</button></p>`;
+  if (d.rolle === "design" && EINST.glas) html += `<p class="leer">🪙 ${esc(S.donate.panel_hint)} <button class="lk" id="spendenKnopf">${esc(S.donate.panel_button)}</button></p>`;
   if (d.rolle === "design") html += `<h3>${S.panel.design_jobs}</h3>` + liste(d.auftraege, esc(S.panel.design_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.design_hint)}</p>` : "");
   else if (d.rolle === "hr") {
     html += `<h3>${S.panel.hr_ideas}</h3>` + liste(d.auftraege, esc(S.panel.hr_none), true) + (d.auftraege.some(a => !a.fertig) ? `<p class="leer">${esc(S.panel.hr_hint)}</p>` : "");
@@ -3036,7 +3097,7 @@ function zeigePanel(m) {
   document.getElementById("panel").style.display = "flex";
   document.getElementById("zu").onclick = schliessePanel;
   if (d.rolle === "hr") bindeRaeume(box);
-  { const bk = box.querySelector("#bestechKnopf"); if (bk) bk.onclick = () => zeigeBestechung(); }
+  { const bk = box.querySelector("#spendenKnopf"); if (bk) bk.onclick = () => zeigeSpende(); }
   box.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => hake(cb, m));
   // auf ein Claude-ToDo antworten (wird ein neues Claude-ToDo beim selben Projekt) oder es kopieren
   const claudeAufgabe = k => (aktuelleDaten?.claude || []).find(a => a.key === k);
@@ -3270,7 +3331,7 @@ function treffer(e) {
   if (stil === "beisl" && Math.abs(x - stammgast.x) < 7 && y > stammgast.y - 22 && y < stammgast.y + 2) return stammgast;
   if (Math.abs(x - putz.x) < 7 && y > putz.y - 37 && y < putz.y + 2) return putz;
   if (best) return best;
-  if (EINST.donate && designer && designer.tisch) { const g = glasPos(designer.tisch); if (x >= g.x - 2 && x <= g.x + 7 && y >= g.y - 4 && y <= g.y + 9) return { hotspot: { name: S.bribe.jar_tip, f: () => zeigeBestechung() } }; }
+  if (EINST.glas && designer && designer.tisch) { const g = glasPos(designer.tisch); if (x >= g.x - 2 && x <= g.x + 7 && y >= g.y - 4 && y <= g.y + 9) return { hotspot: { name: S.donate.jar_tip, f: () => zeigeSpende() } }; }
   // Tisch, PC oder Namensschild angeklickt: gehört zum Mitarbeiter dieses Tisches, egal wo er gerade ist
   for (const t of tische) if (x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.y - (t.spezial ? 25 : 14) && y <= t.y + 16) { const m = alle.find(m => m.tisch === t); if (m) return m; }
   for (const b of betten) if (x >= b.x - 2 && x <= b.x + b.w + 12 && y >= b.y - 8 && y <= b.y + 32) { const m = alle.find(m => m.tisch === b); if (m) return m; }
@@ -3343,13 +3404,13 @@ cv.addEventListener("pointermove", e => {
   if (!zieh) return;
   if (!gezogen && Math.hypot(e.clientX - zieh.sx, e.clientY - zieh.sy) < 5) return;
   gezogen = true;
-  if (zieh.tisch) { const w = zuWelt(e), m = alle.find(m => m.tisch === zieh.tisch); setzeTisch(zieh.tisch, Math.round((w.x - zieh.dx) / 2) * 2, Math.round((w.y - zieh.dy) / 2) * 2, m); return; }
+  if (zieh.tisch) { const w = zuWelt(e), m = alle.find(m => m.tisch === zieh.tisch); const p = rasteEin(zieh.tisch, Math.round((w.x - zieh.dx) / 2) * 2, Math.round((w.y - zieh.dy) / 2) * 2); setzeTisch(zieh.tisch, p.x, p.y, m); return; }
   const r = cv.getBoundingClientRect();
   kam.x = zieh.kx - (e.clientX - zieh.sx) / r.width * W / kam.z; kam.y = zieh.ky - (e.clientY - zieh.sy) / r.height * H / kam.z; kamZiel = null; kamGrenzen();
 });
 const loslassen = () => {
   if (zieh && gezogen) { if (zieh.tisch) legeTischAb(zieh.tisch, zieh.alt); else merkKam(); }
-  zieh = null;
+  zieh = null; linien = null;
 };
 cv.addEventListener("pointerup", loslassen); cv.addEventListener("pointercancel", loslassen);
 cv.addEventListener("wheel", e => { e.preventDefault(); const w = zuWelt(e); zoome(e.deltaY < 0 ? 1.2 : 1 / 1.2, w.sx, w.sy); }, { passive: false });
@@ -3409,7 +3470,7 @@ function schritt(jetzt) {
   if (stil === "beisl") dinge.push({ z: 188, f: zeichneStammgast });
   dinge.push({ z: putz.y, f: () => putz.zeichne() }, { z: -1e9, f: zeichneDreck });
   spielDinge(dinge);
-  if (EINST.donate && designer && designer.tisch) { const t = designer.tisch; dinge.push({ z: t.y + 14.5, f: () => zeichneSpendenglas(t) }); }
+  if (EINST.glas && designer && designer.tisch) { const t = designer.tisch; dinge.push({ z: t.y + 14.5, f: () => zeichneSpendenglas(t) }); }
   dinge.sort((a, b) => a.z - b.z).forEach(d => d.f());
   if (FEST.halloween) R(0, 0, W, H, "rgba(30,0,50,.22)");
   if (stil === "neon") R(0, 0, W, H, "rgba(40,0,60,.08)");
@@ -3419,6 +3480,7 @@ function schritt(jetzt) {
   if (stil === "beisl") stammgast.zeichneBlase();
   putz.zeichneBlase();
   if (einrichten) for (const t of tische) { const ok = tischOk(t) || (zieh && zieh.tisch !== t); U(t.x - 2, t.y - (t.spezial ? 25 : 14), t.w + 4, t.spezial ? 41 : 30, ok ? "#ffd43b" : "#ff6b6b"); }
+  if (einrichten) zeichneLinien();
   zeichneBlasen();
   requestAnimationFrame(schritt);
 }
