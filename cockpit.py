@@ -46,7 +46,7 @@ SPRACHORDNER = HIER / "sprachen"
 
 # Seite, auf der Nutzer der öffentlichen Version Ideen hinterlassen (z.B. die Issues-Seite auf GitHub). Leer = die Idee
 # wird nur kopiert. Pias Spendenglas nimmt kein Geld an, abschalten mit donation_jar = off in einstellungen.ini.
-FEEDBACK_LINK = ""
+FEEDBACK_LINK = "https://github.com/realschmilki-hue/pixel-office/issues/new"
 
 
 def lies_einstellungen() -> dict[str, str]:
