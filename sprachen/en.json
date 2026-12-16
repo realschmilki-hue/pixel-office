@@ -1410,7 +1410,8 @@
       ]
     },
     "start": "START THE SHOW",
-    "app": "Open Spotify in the app, not on the website",
-    "no_app": "The Spotify app did not answer. Opening the website instead."
+    "app": "Use the installed music apps instead of the websites",
+    "no_app": "The app did not answer. Opening the website instead.",
+    "app_search": "{app} is open. Search there for: {text}"
   }
 }

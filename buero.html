@@ -2719,13 +2719,23 @@ function djBild(ziel, d) {   // Porträt: kurz auf die große Fläche malen und 
   zeichneDJ(d, 12, 31, false);
   ziel.width = ziel.height = 144; const z = ziel.getContext("2d"); z.imageSmoothingEnabled = false; z.drawImage(cv, 0, 0, g * K, g * K, 0, 0, 144, 144); ctx.restore();
 }
-let djTab = null;
-async function spieleMusik(url) {
+let djTab = null, musikApps = [], musikAppsZeit = -1e9;
+function ladeMusikApps() {   // welche Musik-Apps sind auf dem PC? Neu installierte tauchen nach einer Minute auf
+  if (performance.now() - musikAppsZeit < 60000) return; musikAppsZeit = performance.now();
+  fetch("/api/musik-apps").then(r => r.ok ? r.json() : []).then(l => {
+    if (!Array.isArray(l) || l.join() === musikApps.join()) return; musikApps = l;
+    const f = document.getElementById("djLink"); if (offenesPanel === "dj" && f && !f.u.value && !f.n.value) zeigeDJ();
+  }).catch(() => {});
+}
+const hatApp = k => dj.app && musikApps.includes(k);
+async function spieleMusik(url, dienst) {
   const u = nurWeb(url); if (!u) return;
-  const app = dj.app && spotifyApp(u);
-  if (app) {   // der Server startet die App, ohne Nachfrage vom Browser
-    const r = await fetch("/musik-app", { method: "POST", body: new URLSearchParams({ uri: app }) }).catch(() => null);
-    if (r && r.ok) { starteShow(); return; }
+  // Der Server startet die App. Nur Spotify nimmt Suche oder Playlist mit, bei den anderen sagen wir, wonach man suchen kann.
+  // Eigene Links der anderen Dienste bleiben im Browser, dort landet man sicher bei der richtigen Playlist.
+  const uri = spotifyApp(u), k = uri ? "spotify" : dienst;
+  if (k && hatApp(k)) {
+    const r = await fetch("/musik-app", { method: "POST", body: new URLSearchParams(uri ? { app: k, uri } : { app: k }) }).catch(() => null);
+    if (r && r.ok) { if (!uri) meldung(esc(tf(S.dj.app_search, { app: DIENSTE[k][0], text: djJetzt().q })), null); starteShow(); return; }
     meldung(esc(S.dj.no_app), null);
   }
   // denselben Tab wiederverwenden, damit nicht zwei Lieder gleichzeitig laufen (geht nicht bei jedem Dienst)
@@ -2739,12 +2749,12 @@ function starteShow() {   // geht auch ohne Musik vom Dienst
   if (offenesPanel === "dj") zeigeDJ();
 }
 function zeigeDJ() {
-  stoppeSpiel(); offenesPanel = "dj";
+  stoppeSpiel(); offenesPanel = "dj"; ladeMusikApps();
   const X = S.dj, d = djJetzt(), q = encodeURIComponent(d.q), box = document.getElementById("panelBox"), oben = box.querySelector(".djs") ? box.scrollTop : 0;
   const eigene = dj.links.filter(l => !l.dj || l.dj === d.id);
   box.innerHTML = `<button class="px zu" id="zu">X</button><h2>🎧 ${esc(d.name)}<small>${esc(X.genres[d.id])}</small></h2>
     <p class="hinweisbox">"${esc(X.lines[d.id][0])}"</p>
-    <div class="spielen">${dj.dienste.map(k => `<button class="px" data-dienst="${k}" style="background:${DIENSTE[k][1]}">▶ ${esc(DIENSTE[k][0] + (k === "spotify" && dj.app ? " APP" : ""))}</button>`).join("")}
+    <div class="spielen">${dj.dienste.map(k => `<button class="px" data-dienst="${k}" style="background:${DIENSTE[k][1]}">▶ ${esc(DIENSTE[k][0] + (hatApp(k) ? " APP" : ""))}</button>`).join("")}
       ${eigene.map(l => `<button class="px" data-eigen="${dj.links.indexOf(l)}" title="${esc(l.u)}">★ ${esc(l.n)}</button>`).join("")}
     </div><div class="spielen">${dj.an ? `<button class="px" id="djAus">■ ${esc(X.stop)}</button>` : `<button class="px" id="djStart" style="background:#2b8a3e">🪩 ${esc(X.start)}</button>`}</div>
     <p class="leer">${esc(dj.dienste.length || eigene.length ? dj.an ? X.playing : X.how : X.none)}</p>
@@ -2760,7 +2770,7 @@ function zeigeDJ() {
     djBild(b.querySelector("canvas"), DJS[i]);
     b.onclick = () => { dj.wer = b.dataset.dj; merkDJ(); djFigur.sag(pick(S.dj.lines[dj.wer]), 3); ton([[440, .05], [660, .07]]); zeigeDJ(); box.scrollTop = 0; };
   });
-  box.querySelectorAll("[data-dienst]").forEach(b => b.onclick = () => spieleMusik(DIENSTE[b.dataset.dienst][2](q)));
+  box.querySelectorAll("[data-dienst]").forEach(b => b.onclick = () => spieleMusik(DIENSTE[b.dataset.dienst][2](q), b.dataset.dienst));
   box.querySelectorAll("[data-eigen]").forEach(b => b.onclick = () => spieleMusik(dj.links[+b.dataset.eigen].u));
   box.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => { dj.links.splice(+b.dataset.weg, 1); merkDJ(); zeigeDJ(); });
   box.querySelectorAll("[data-an]").forEach(b => b.onchange = () => { dj.dienste = Object.keys(DIENSTE).filter(k => k === b.dataset.an ? b.checked : dj.dienste.includes(k)); merkDJ(); zeigeDJ(); });

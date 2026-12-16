@@ -934,6 +934,35 @@ def oeffne_link(key: str, i: int) -> str | None:
     return None
 
 
+# DJ: Musik-Apps, die im Startmenü stehen (auch als App installierte Webseiten), Name genau wie dort
+MUSIK_APPS = {
+    "spotify": ("spotify",), "youtube": ("youtube",), "apple": ("apple music",), "ytmusic": ("youtube music",),
+    "amazon": ("amazon music",), "deezer": ("deezer", "deezer music"), "soundcloud": ("soundcloud",),
+    "bandcamp": ("bandcamp",), "tunein": ("tunein", "tunein radio"),
+}
+_musik_apps: dict = {"zeit": 0.0, "apps": {}}
+
+
+def ordne_musik_apps(liste: list[dict]) -> dict[str, str]:
+    """Startmenü-Einträge den Musikdiensten zuordnen: {Dienst: AppID}."""
+    namen = {str(a.get("Name") or "").strip().lower(): str(a.get("AppID") or "") for a in liste}
+    return {k: namen[n] for k, moeglich in MUSIK_APPS.items() for n in reversed(moeglich) if namen.get(n)}
+
+
+def musik_apps() -> dict[str, str]:
+    """Welche Musik-Apps sind auf diesem PC installiert? Höchstens einmal pro Minute nachsehen."""
+    if sys.platform == "win32" and time.time() - _musik_apps["zeit"] > 60:
+        _musik_apps["zeit"] = time.time()
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                "[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name, AppID)"],
+                               capture_output=True, timeout=20, creationflags=OHNE_FENSTER)
+            _musik_apps["apps"] = ordne_musik_apps(json.loads(r.stdout.decode("utf-8", "replace") or "[]"))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass   # dann gilt der letzte Stand
+    return _musik_apps["apps"]
+
+
 def auto_vielleicht(a: dict) -> bool:
     """Grobe Schätzung: klingt die Aufgabe automatisierbar? (Claude kann mit 'auto: ...' sicher markieren.)"""
     return a.get("auto") is None and not a.get("manuell") and a["wer"] == "ich" and bool(AUTO_MUSTER.search(a["text"]))
@@ -1443,6 +1472,8 @@ class Anfrage(BaseHTTPRequestHandler):
                 return self._antwort(200, seite, "text/html; charset=utf-8")
             if pfad == "/uebersicht":
                 return self._antwort(200, baue_seite(live=True), "text/html; charset=utf-8")
+            if pfad == "/api/musik-apps":
+                return self._antwort(200, json.dumps(sorted(musik_apps())), "application/json; charset=utf-8")
             if pfad == "/api/buero":
                 return self._antwort(200, json.dumps(buero_daten(frisch="frisch=1" in self.path), ensure_ascii=False),
                                      "application/json; charset=utf-8")
@@ -1544,9 +1575,13 @@ class Anfrage(BaseHTTPRequestHandler):
             setze_einstellung("office", "language", code)
             kern.SPRACHE = code if code in kern.KT else "en"
             return self._antwort(200, "ok")
-        if self.path == "/musik-app":   # DJ: Spotify-App öffnen, nur geprüfte spotify:-Adressen
-            uri = daten.get("uri", "")
-            if not re.fullmatch(r"spotify:(search:[\w%.+~-]{1,200}|(playlist|album|track|artist|show|episode):[A-Za-z0-9]{10,40})", uri):
+        if self.path == "/musik-app":   # DJ: installierte Musik-App öffnen, Spotify mit geprüfter spotify:-Adresse
+            app_id, uri = musik_apps().get(daten.get("app", "")), daten.get("uri", "")
+            if not app_id:
+                return self._antwort(404, "app not found")
+            if not uri:
+                uri = "shell:AppsFolder\\" + app_id
+            elif daten["app"] != "spotify" or not re.fullmatch(r"spotify:(search:[\w%.+~-]{1,200}|(playlist|album|track|artist|show|episode):[A-Za-z0-9]{10,40})", uri):
                 return self._antwort(400, "bad address")
             try:
                 os.startfile(uri)  # noqa: S606
